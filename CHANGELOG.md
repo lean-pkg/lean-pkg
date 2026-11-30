@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-11-30
+
 ### Changed
 
 - `receipt systemd` refuses a `Result=oom-kill` unit naming its memory peak
@@ -26,6 +28,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   peak memory, receipt SHA-256s and the digest check. No failing entry;
   the failures recorded are pre-existing package data (binding opt-in,
   REUSE data, an unbacked Easley acknowledgement).
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.30.0] - 2026-11-21
 

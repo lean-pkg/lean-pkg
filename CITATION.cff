@@ -6,8 +6,8 @@ authors:
   - family-names: Chen
     given-names: Le
     affiliation: "Auburn University"
-version: "0.30.0"
-date-released: "2026-11-21"
+version: "0.30.1"
+date-released: "2026-11-30"
 license: Apache-2.0
 repository-code: "https://github.com/lean-pkg/lean-pkg"
 doi: 10.5281/zenodo.23272098
