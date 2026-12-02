@@ -15,6 +15,9 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   line and the sentence that it was read for this record, which were
   missing at the cut (#460). A documented change to a released page:
   RELEASING.md, "Released records", and a pin in the test.
+- Proposal 0016 (draft): a summary README page block that links the full
+  page, chosen in `coverage.yaml`, for companions whose full page is too
+  large for a README (#461).
 
 ## [0.30.1] - 2026-11-30
 
