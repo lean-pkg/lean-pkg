@@ -1587,10 +1587,49 @@ def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+# One render's memo (render_cache): None outside a render, so a long-lived process (the test suite, a
+# library caller) keeps nothing between renders. A field report: a 6,632-claim companion's page --site did
+# not finish in 5 h, recomputing the same pure results; with them memoized, about 9 minutes.
+_RENDER_MEMO: dict | None = None
+
+
+@contextlib.contextmanager
+def render_cache():
+    """Memoize, for one page render, the reads and scans it repeats: git_show_bytes, lean_scan._mask and
+    lean_scan.declarations, comparator_config._components. Each is a function of its arguments while the
+    render runs (it commits nothing, so HEAD stays put). Nested scopes share the outermost memo."""
+    global _RENDER_MEMO
+    outer = _RENDER_MEMO
+    if outer is None:
+        _RENDER_MEMO = {}
+    try:
+        yield
+    finally:
+        if outer is None:
+            _RENDER_MEMO = None
+
+
+def render_memo(kind: str, key, compute):
+    """compute() once per (kind, key) inside render_cache; outside it, every call computes. The caller
+    must return an immutable value or copy a mutable one."""
+    memo = _RENDER_MEMO
+    if memo is None:
+        return compute()
+    table = memo.setdefault(kind, {})
+    if key not in table:
+        table[key] = compute()
+    return table[key]
+
+
 def git_show_bytes(repo: pathlib.Path, rel: str, rev: str = "HEAD") -> bytes | None:
     """Bytes of <rev>:<rel>, or None when the path is not tracked there. `rel` is relative to the
     package directory `repo`, which may be a subdirectory of its git repository: a bare `rel` is read
-    as `./rel` (git resolves a bare `<rev>:<path>` from the repository root, #21.2)."""
+    as `./rel` (git resolves a bare `<rev>:<path>` from the repository root, #21.2). Memoized inside
+    render_cache."""
+    return render_memo("git_show_bytes", (str(repo), str(rel), str(rev)), lambda: _git_show_bytes_uncached(repo, rel, rev))
+
+
+def _git_show_bytes_uncached(repo: pathlib.Path, rel: str, rev: str) -> bytes | None:
     spec = rel if rel.startswith(("./", "../")) else f"./{rel}"
     p = subprocess.run(["git", "-C", str(repo), "show", f"{rev}:{spec}"],
                        capture_output=True, env=scrubbed_env())

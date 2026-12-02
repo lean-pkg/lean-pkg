@@ -110,8 +110,11 @@ def test_a_name_core_rebinds_is_read_through_from_cli(env):
     # read each one from core.py (its __getattr__), or lean_pkg.cli would keep the first object
     rebinds = {name for node in ast.walk(ast.parse((SRC / "core.py").read_text()))
                if isinstance(node, ast.Global) for name in node.names}
-    assert rebinds == set(cli._CORE_REBOUND) == {"_LOADED_PACKAGES"}
-    assert "_LOADED_PACKAGES" not in vars(cli)        # not a re-export: read through
+    assert rebinds == set(cli._CORE_REBOUND) == {"_LOADED_PACKAGES", "_RENDER_MEMO"}
+    assert "_LOADED_PACKAGES" not in vars(cli) and "_RENDER_MEMO" not in vars(cli)   # read through
+    with core.render_cache():                          # rebinds core._RENDER_MEMO to a fresh memo
+        assert cli._RENDER_MEMO is core._RENDER_MEMO is not None
+    assert cli._RENDER_MEMO is None
     reg = cli.load_registry(env.registry)              # rebinds core._LOADED_PACKAGES to reg["packages"]
     assert core._LOADED_PACKAGES is reg["packages"]
     assert cli._LOADED_PACKAGES is core._LOADED_PACKAGES
