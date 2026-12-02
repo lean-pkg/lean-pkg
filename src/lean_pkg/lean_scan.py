@@ -84,7 +84,19 @@ def is_name(name) -> bool:
 # masking: comments and strings become spaces (newlines kept), docstrings are remembered
 
 def _mask(text: str) -> tuple[str, list[tuple[int, int, str]]]:
-    """(text with comments, docstrings and string literals blanked, [(start, end, docstring text)])."""
+    """(text with comments, docstrings and string literals blanked, [(start, end, docstring text)]).
+    Memoized inside core.render_cache (one page render scans the same Challenge file for every claim)."""
+    from . import core
+    masked, docs = core.render_memo("lean_scan._mask", text, lambda: _mask_tuple(text))
+    return masked, list(docs)
+
+
+def _mask_tuple(text: str) -> tuple[str, tuple[tuple[int, int, str], ...]]:
+    masked, docs = _mask_text(text)
+    return masked, tuple(docs)
+
+
+def _mask_text(text: str) -> tuple[str, list[tuple[int, int, str]]]:
     out = list(text)
     docs: list[tuple[int, int, str]] = []
     n, i = len(text), 0
@@ -243,7 +255,13 @@ def declarations(text: str) -> list[tuple[int, str, str, str | None, str, str]]:
     """(line, keyword, qualified name, docstring or None, stripped source line, name as written) for every
     declaration. `class inductive` and `class abbrev` report keyword `class`; an anonymous instance is left
     out; a `_root_.` name is not prefixed with the namespace. Scopes are kept one name component at a
-    time, as Lean keeps them; a keyword on a line inside a syntax quotation declares nothing."""
+    time, as Lean keeps them; a keyword on a line inside a syntax quotation declares nothing. Memoized inside
+    core.render_cache."""
+    from . import core
+    return list(core.render_memo("lean_scan.declarations", text, lambda: tuple(_declarations(text))))
+
+
+def _declarations(text: str) -> list[tuple[int, str, str, str | None, str, str]]:
     masked, docs = _mask(text)
     lines = text.splitlines()
     starts, off = [], 0

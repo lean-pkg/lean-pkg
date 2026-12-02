@@ -455,6 +455,7 @@ def _context(pkg: dict, repo, allow_private: bool, override: dict | None = None)
         "led": ledger_mod.ledger_for(pkg, "promote"), "gate": gate, "evidence": ev_rows, "lower": lower,
         "comp": comp, "backed": backed, "sites": profiles, "cite": citation(pkg, repo), "license": license_file(pkg, repo),
         "https": https, "prefix": prefix, "bound": bound, "configs": configs, "qualified": qualified,
+        "mapped": cc.mapped_names(list(claims.values())),   # once per render: it reads every claim
         "smoke": smoke,
         "anchor": anchor, "preview": view if preview else None, "invalid": view if invalid else None,
         "repo_view": view,
@@ -597,8 +598,7 @@ def _lean_statement(ctx: dict, cid: str) -> dict:
         if cfg.get("path") in ctx.get("smoke", {}):         # a smoke check states no result
             continue
         for t in cfg.get("theorem_names") or []:
-            if isinstance(t, str) and cc.claim_covered({t}, c, ctx["qualified"],
-                                                       cc.mapped_names(list(ctx["claims"].values()))):
+            if isinstance(t, str) and cc.claim_covered({t}, c, ctx["qualified"], ctx["mapped"]):
                 rel = module_path(cfg.get("challenge_module"))
                 src = read(rel)
                 text = lean_scan.statement(src, t) if src else None
@@ -1417,6 +1417,14 @@ def _scan(pkg: dict, repo, outputs: dict[str, str]) -> None:
 def render_all(pkg: dict, repo, allow_private: bool = False, advisories: bool = True,
                override: dict | None = None, corroborator: Corroborator | None = None
                ) -> tuple[dict[str, str], dict, list[str]]:
+    """See _render_all; it runs inside one core.render_cache (shared with an enclosing one)."""
+    with core.render_cache():
+        return _render_all(pkg, repo, allow_private, advisories, override, corroborator)
+
+
+def _render_all(pkg: dict, repo, allow_private: bool = False, advisories: bool = True,
+                override: dict | None = None, corroborator: Corroborator | None = None
+                ) -> tuple[dict[str, str], dict, list[str]]:
     """({'readme': block, 'verification.md', 'coverage.md', 'html'}: every output, each with a final
     newline; the facts for --json; warnings). One context feeds them all; all are scanned together.
     advisories=False leaves the toolchain advisory lines out: the baseline `--check` compares against.
@@ -1637,6 +1645,18 @@ def do_page(reg: dict, name: str, *, write: bool, check: bool, out: str | None, 
             repo_arg: str | None = None, strict_preview: bool = False, corroborate: bool = False,
             fetch=None, attested: bool = False,
             trusted_root: str | None = None) -> tuple[list[str], dict, list[str], int]:
+    """The page command: its renders and checks share one core.render_cache."""
+    with core.render_cache():
+        return _do_page(reg, name, write=write, check=check, out=out, allow_private=allow_private, agent=agent,
+                        site=site, html=html, repo_arg=repo_arg, strict_preview=strict_preview,
+                        corroborate=corroborate, fetch=fetch, attested=attested, trusted_root=trusted_root)
+
+
+def _do_page(reg: dict, name: str, *, write: bool, check: bool, out: str | None, allow_private: bool,
+             agent: str | None, site: str | None = None, html: str | None = None,
+             repo_arg: str | None = None, strict_preview: bool = False, corroborate: bool = False,
+             fetch=None, attested: bool = False,
+             trusted_root: str | None = None) -> tuple[list[str], dict, list[str], int]:
     if sum(map(bool, (write, check, out))) > 1:
         raise core.UsageError("--write, --check and --out are mutually exclusive")
     from .receipt_check import attested_usage

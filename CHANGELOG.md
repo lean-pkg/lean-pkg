@@ -28,6 +28,14 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   smoke check, 3,270 theorems in a field report): it says how many name
   claims and that a smoke check credits no claim (#462). Counted by name,
   so a declaration Lean generates counts too.
+- `page` (and `site check`, `publish`, which render the page) no longer
+  takes hours on a large package (#464). One render read the same files
+  and scanned the same Lean text for every claim, and recomputed the
+  judged_as names of every claim per theorem: a 6,632-claim companion's
+  `page --site` was stopped after 5 h. A render now reads each file and
+  scans each text once (`core.render_cache`, scoped to the render) and
+  computes the judged_as names once: that page renders in 6 min 45 s, and
+  a 268-claim one in 38 s instead of 563 s. Every output is byte-identical.
 
 ### Documentation
 

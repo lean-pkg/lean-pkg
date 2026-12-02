@@ -65,12 +65,18 @@ def scaffold_todo_names(cfg: dict, rel: str | None = None, sidecar: dict | None 
 
 
 def _components(name: str) -> list[str] | None:
-    """A Lean name's components, a «quoted» plain identifier unquoted (`«foo»` is `foo`); None when malformed."""
+    """A Lean name's components, a «quoted» plain identifier unquoted (`«foo»` is `foo`); None when malformed.
+    Memoized inside core.render_cache (the naming rule splits the same names for every claim)."""
+    parts = core.render_memo("comparator_config._components", str(name), lambda: _components_tuple(name))
+    return None if parts is None else list(parts)
+
+
+def _components_tuple(name: str) -> tuple[str, ...] | None:
     parts = lean_scan.split_name(str(name).strip())
     if parts is None:
         return None
-    return [p[1:-1] if p.startswith("«") and re.fullmatch(r"«[A-Za-z_][A-Za-z0-9_'!?]*»", p) else p
-            for p in parts]
+    return tuple(p[1:-1] if p.startswith("«") and re.fullmatch(r"«[A-Za-z_][A-Za-z0-9_'!?]*»", p) else p
+                 for p in parts)
 
 
 def qualified_decls(read_file, claims: list[dict]) -> set[str]:
@@ -431,12 +437,13 @@ def do_config_from_claims(reg: dict, name: str, out: str, dry_run: bool, namespa
     existing = skipped = 0
     added: list[dict] = []
     sources: list[dict] = []
+    mapped = mapped_names(claims)                      # once, not per claim: it reads every claim
     for c in claims:
         decl, cid = str(c.get("decl") or ""), str(c.get("id") or "")
         if c.get("kind") not in CLAIM_KINDS or c.get("status") == "superseded" or not decl:
             skipped += 1
             continue
-        if claim_covered(configured, c, qualified, mapped_names(claims)) or f"{ns}.{decl}" in configured \
+        if claim_covered(configured, c, qualified, mapped) or f"{ns}.{decl}" in configured \
                 or cid in todo_claims:
             existing += 1
             continue
