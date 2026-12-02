@@ -19,6 +19,22 @@ changes:
       next page --write; page --check reports the block as stale until then.
     breaking: false
     changelog: Fixed
+  - pr: 463
+    id: r11-built-environment-decls
+    kind: behavior
+    area: coverage check, receipt check
+    summary: >-
+      R11 (coverage check NAME, page --check, receipt check) counts a claim's decl as declared when the gate
+      receipt's claim_axioms read it from the built environment (a claim of claims.yaml at the receipt's commit,
+      not in its missing list), as well as when the claim's file declares it. A declaration Lean generates (a
+      structure field, an @[ext] lemma) is in no file's text, so a compared theorem that is such an internal or
+      reusable claim was refused. The offline form (--file, verify's preflight) is unchanged.
+    action: >-
+      Nothing required. A package that marked a helper configuration as a smoke check only because R11 could not
+      find generated declarations may drop the mark once its gate receipt has claim_axioms; verify's preflight
+      still reads the files alone.
+    breaking: false
+    changelog: Changed
 # Docs: 0.30.1's record gains the missing "PR #458 was read for this record" sentence, pinned as a documented
 # change to a released page (RELEASING.md, "Released records"); no code changes (#460).
 # Docs: proposal 0016 (a summary README page block that links the full page), draft; no code changes (#461).
