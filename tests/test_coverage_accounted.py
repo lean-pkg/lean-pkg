@@ -109,3 +109,91 @@ def test_a_smoke_configuration_is_unchanged():
 def test_accounted_statuses_are_internal_and_reusable_only():
     from lean_pkg.claims import CLAIM_STATUSES
     assert set(cov.ACCOUNTED_STATUSES) == {"internal", "reusable"} <= set(CLAIM_STATUSES)
+
+
+# --- a declaration Lean generates: in no file's text, but in the built environment (LO field report) -----------
+
+GENERATED = "Demo.Good.smooth"          # a structure field: `structure Good ... smooth : ...` declares no such line
+
+
+def _claims_generated(status: str = "internal") -> dict:
+    return {**_claims("internal"), "beta/good-smooth": {"decl": GENERATED, "file": "Demo/Main.lean", "status": status}}
+
+
+def test_a_generated_internal_claim_counts_when_the_build_has_it():
+    """R11 reads a claim's file to see that it declares the decl; a field projection or an @[ext] lemma is
+    declared by Lean, not by a line of the file. The gate receipt's claim_axioms read it from the built
+    environment (`built`), and that is enough."""
+    read = {"Demo/Main.lean": LEAN}.get
+    cfgs = [{"path": "helpers.json", "theorem_names": [f"BetaAudit.{GENERATED}"]}]
+    errs = cov.theorem_mapping_problems(_doc(), _claims_generated(), cfgs, set(), read, "t")
+    assert len(errs) == 1 and "of no claim a row names and of no internal or reusable claim" in errs[0]
+    assert cov.theorem_mapping_problems(_doc(), _claims_generated(), cfgs, set(), read, "t",
+                                        frozenset({GENERATED})) == []
+
+
+def test_the_built_environment_credits_no_other_claim():
+    read = {"Demo/Main.lean": LEAN}.get
+    cfgs = [{"path": "helpers.json", "theorem_names": [f"BetaAudit.{GENERATED}"]}]
+    errs = cov.theorem_mapping_problems(_doc(), _claims_generated("experimental"), cfgs, set(), read, "t",
+                                        frozenset({GENERATED}))
+    assert len(errs) == 1 and "whose status is 'experimental'" in errs[0]
+    cfgs = [{"path": "helpers.json", "theorem_names": ["BetaAudit.Demo.orphan"]}]
+    errs = cov.theorem_mapping_problems(_doc(), _claims_generated(), cfgs, set(), read, "t",
+                                        frozenset({GENERATED, "Demo.orphan"}))
+    assert len(errs) == 1 and "'BetaAudit.Demo.orphan'" in errs[0]      # a built name that is no claim's decl
+
+
+def _git(repo, *args) -> str:
+    import subprocess
+    return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org",
+                           *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _claims_file(*decls: str) -> str:
+    return "schema: claims/1\npackage: beta\nclaims:\n" + "".join(
+        f"- id: beta/c{i}\n  decl: {d}\n  kind: lemma\n  file: Demo/Main.lean\n  status: internal\n"
+        for i, d in enumerate(decls))
+
+
+def test_built_decls_reads_the_receipts_claim_axioms_against_claims_at_its_commit(tmp_path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "claims.yaml").write_text(_claims_file("Demo.foo_le_bar", GENERATED))
+    _git(tmp_path, "add", "claims.yaml")
+    _git(tmp_path, "commit", "-q", "-m", "claims")
+    commit = _git(tmp_path, "rev-parse", "HEAD")
+    rec = {"commit": commit, "claim_axioms": {"checked": 2, "nonstandard": [], "missing": []}}
+    assert cov.built_decls(tmp_path, rec) == {"Demo.foo_le_bar", GENERATED}
+    rec["claim_axioms"] = {"checked": 1, "nonstandard": [], "missing": [GENERATED]}
+    assert cov.built_decls(tmp_path, rec) == {"Demo.foo_le_bar"}
+    for bad in ({"checked": 3, "nonstandard": [], "missing": []},       # does not add up: trust nothing
+                {"checked": True, "nonstandard": [], "missing": []},
+                {"checked": 2, "nonstandard": []}):
+        assert cov.built_decls(tmp_path, {"commit": commit, "claim_axioms": bad}) == frozenset()
+    assert cov.built_decls(tmp_path, {"commit": commit}) == frozenset()             # no claim_axioms
+    assert cov.built_decls(tmp_path, {"commit": commit[:12], "claim_axioms": rec["claim_axioms"]}) == frozenset()
+    assert cov.built_decls(tmp_path, None) == frozenset()
+
+
+def test_scope_problems_takes_the_built_environment_from_the_gate_receipt(tmp_path):
+    (tmp_path / "Demo").mkdir()
+    (tmp_path / "Demo" / "Main.lean").write_text(LEAN)
+    (tmp_path / "claims.yaml").write_text(_claims_file("Demo.foo_le_bar", GENERATED))
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "package")
+    commit = _git(tmp_path, "rev-parse", "HEAD")
+    (tmp_path / ".lean-receipts").mkdir()
+    comp = {"commit": commit, "configs": [{"path": "helpers.json", "theorem_names": [f"BetaAudit.{GENERATED}"]}]}
+    (tmp_path / ".lean-receipts" / "c.json").write_text(json.dumps(comp))
+    lower = {"commit": commit, "claim_axioms": {"checked": 2, "nonstandard": [], "missing": []}}
+    (tmp_path / ".lean-receipts" / "g.json").write_text(json.dumps(lower))
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "receipts")
+    doc = {"rows": [{"claims": ["beta/c0"]}]}
+    claims = {"beta/c0": {"decl": "Demo.foo_le_bar", "file": "Demo/Main.lean", "status": "reusable"},
+              "beta/c1": {"decl": GENERATED, "file": "Demo/Main.lean", "status": "internal"}}
+    pkg = {"gate": {"comparator": ".lean-receipts/c.json", "receipt": ".lean-receipts/g.json"}}
+    assert [e for e in cov.scope_problems(pkg, doc, claims, tmp_path) if GENERATED in e] == []
+    pkg = {"gate": {"comparator": ".lean-receipts/c.json"}}             # no gate receipt: the file rule alone
+    assert any(GENERATED in e for e in cov.scope_problems(pkg, doc, claims, tmp_path))

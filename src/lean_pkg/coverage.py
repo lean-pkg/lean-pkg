@@ -971,13 +971,14 @@ def check_against(doc: dict, claims: dict[str, dict], claims_rel: str, repo: pat
 
 
 def theorem_mapping_problems(doc: dict, claims: dict[str, dict], configs: list[dict], smoke, read_file,
-                             source: str) -> list[str]:
+                             source: str, built: frozenset[str] | set[str] = frozenset()) -> list[str]:
     """R10/R11: every theorem of `configs` ({path, theorem_names} each) is the declaration of a claim some row
     names, or of a claim claims.yaml marks internal or reusable (ACCOUNTED_STATUSES: a supporting lemma the
     package declares as such needs no row), unless its configuration is a declared smoke check (its path in
     `smoke`), whose theorems must then name no claim a row names. `read_file(rel)` reads the claims' Lean files
-    (a decl counts only when its file declares it: comparator_config.qualified_decls); `source` says where the
-    configurations came from."""
+    (a decl counts only when its file declares it: comparator_config.qualified_decls, or when it is in `built`,
+    the decls the gate receipt's claim_axioms read from the built environment: built_decls); `source` says
+    where the configurations came from."""
     from . import comparator_config as cc
     errors: list[str] = []
     named = [(i, cid) for i, r in enumerate(doc["rows"]) for cid in r.get("claims") or [] if cid in claims]
@@ -987,6 +988,8 @@ def theorem_mapping_problems(doc: dict, claims: dict[str, dict], configs: list[d
     accounted = row_claims + [c for _cid, c in others if c.get("status") in ACCOUNTED_STATUSES]
     unaccounted = [(cid, c) for cid, c in others if c.get("status") not in ACCOUNTED_STATUSES]
     qualified = cc.qualified_decls(read_file, row_claims + [c for _cid, c in others])
+    # a declaration Lean generates (a structure field, an @[ext] lemma) is in no file's text, but the build has it
+    qualified |= {d for c in claims.values() for d in [str(c.get("decl") or "")] if d and d in built}
     decls = [(str(c.get("decl") or ""), str(c.get("decl") or "") in qualified) for c in accounted]
     mapped = cc.mapped_names(list(claims.values()))      # a judged_as name judges its own claim only (#CM)
     for c in configs:
@@ -1019,6 +1022,27 @@ def theorem_mapping_problems(doc: dict, claims: dict[str, dict], configs: list[d
     return errors
 
 
+def built_decls(repo: pathlib.Path, lower: dict | None) -> frozenset[str]:
+    """The claim decls the gate (lower-tier) receipt's claim_axioms read from the built environment: every
+    decl of claims.yaml at the receipt's commit that is not in its `missing` list. The probe that writes the
+    key must cover every claim of that claims.yaml (claim_axioms.judge refuses a log that skips one), so a decl
+    counts only when the summary's `checked` agrees with that count. Empty when the receipt has no claim_axioms,
+    names no commit, or anything does not add up: R11 then reads the claims' files alone, as before."""
+    from . import claim_axioms
+    ca = (lower or {}).get("claim_axioms")
+    commit = str((lower or {}).get("commit") or "")
+    if not isinstance(ca, dict) or not core._HEX40.fullmatch(commit):
+        return frozenset()
+    missing, checked = ca.get("missing"), ca.get("checked")
+    if not isinstance(missing, list) or not isinstance(checked, int) or isinstance(checked, bool):
+        return frozenset()
+    required, problems = claim_axioms.required_claims(core.git_show_bytes(repo, "claims.yaml", commit))
+    found = [d for d in required if d not in set(map(str, missing))]
+    if problems or not required or checked != len(found):
+        return frozenset()
+    return frozenset(found)
+
+
 def scope_problems(pkg: dict, doc: dict, claims: dict[str, dict], repo: pathlib.Path) -> list[str]:
     """The lab's lean-scope-page rules that apply to a rendered page (docs/page.md#from-lean-scope-page):
     R8/R9, every claim a row names has its `file` committed at HEAD (the page links the declaration
@@ -1047,8 +1071,10 @@ def scope_problems(pkg: dict, doc: dict, claims: dict[str, dict], repo: pathlib.
         return errors
     smoke = cc.smoke_configs(repo, str(comp.get("commit") or "") if core._HEX40.fullmatch(
         str(comp.get("commit") or "")) else None, "HEAD")
+    gate_rel = (pkg.get("gate") or {}).get("receipt")
+    lower, _raw = receipt_at_head(repo, gate_rel) if gate_rel else (None, None)
     errors += theorem_mapping_problems(doc, claims, configs, smoke, claims_mod._reader(repo, "HEAD"),
-                                       "recorded comparator receipt")
+                                       "recorded comparator receipt", built_decls(repo, lower))
     for c in configs:
         where = c.get("path") or "?"
         if where in smoke:

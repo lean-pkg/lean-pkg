@@ -9,6 +9,17 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Changed
+
+- `coverage check` (rule R11), `page --check` and `receipt check` accept a
+  compared theorem that is the declaration of an `internal` or `reusable`
+  claim Lean generates (a structure field, an `@[ext]` lemma) when the
+  gate receipt's `claim_axioms` read that declaration from the built
+  environment (#463). R11 read only the claim's file, where no line states
+  such a declaration: 106 helper theorems of a field report were refused.
+  The offline form (`--file`, `verify`'s preflight) has no receipt and is
+  unchanged.
+
 ### Fixed
 
 - The page's smoke-check line no longer says that the smoke theorems
