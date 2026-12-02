@@ -524,6 +524,39 @@ def _smoke_line(cfgs: list[dict], smoke: dict) -> str:
                      f"({_md(smoke[c['path']])})" for c in cfgs)
 
 
+def _smoke_claim_names(cfgs: list[dict], claims: list[dict]) -> tuple[int, int]:
+    """(theorems of the smoke configurations that name a claim, all of them). A theorem names a claim when it is
+    the claim's `judged_as`, its `decl`, or `<Prefix>.<decl>`: the naming rule of `comparator_config.covers`, by
+    name only, so a declaration Lean generates (a structure field) counts too. The page only describes them;
+    nothing is credited."""
+    from . import comparator_config as cc
+    judged = {j for c in claims for j in [cc.judged_name(c)] if j}
+    by_last: dict[str, set[tuple[str, ...]]] = {}
+    for c in claims:
+        want = cc._components(str(c.get("decl") or ""))
+        if want:
+            by_last.setdefault(want[-1], set()).add(tuple(want))
+    names = {t for c in cfgs for t in _names(c.get("theorem_names"))}
+    hits = 0
+    for t in names:
+        have = cc._components(t)
+        if t in judged or (have and any(len(have) >= len(w) and tuple(have[-len(w):]) == w
+                                        for w in by_last.get(have[-1], ()))):
+            hits += 1
+    return hits, len(names)
+
+
+def _smoke_sentence(cfgs: list[dict], claims: list[dict]) -> str:
+    """What the smoke-check line says about its theorems. 'It states nothing of this package' is true only when
+    none of them names a claim; a package may mark its own helper claims' configuration as a smoke check."""
+    hits, total = _smoke_claim_names(cfgs, claims)
+    lead = "Each passed the comparison like the others, to show the comparator set-up works"
+    if not hits:
+        return f"{lead}; it states nothing of this package and verifies no result on this page."
+    return (f"{lead}. {hits} of these {total} theorem(s) name claims of this package (`claims.yaml`); a smoke "
+            f"check credits no claim and verifies no result on this page.")
+
+
 def _hole_text(c: dict) -> str:
     from .holes import receipt_judged
     holes = _names(c.get("definition_names"))
@@ -1163,9 +1196,8 @@ def _body_rest(ctx: dict, target: str, md: list[str], counts: dict | None, n_ver
                   f"{', '.join(f'`{a}`' for a in permitted) or 'none'}; definitions compared by name only: "
                   f"{_holes_line(configs)}.")
         if smoke_cfgs:
-            md.append(f"- Smoke checks (not results): {_smoke_line(smoke_cfgs, smoke)}. Each passed the comparison "
-                      f"like the others, to show the comparator set-up works; it states nothing of this package "
-                      f"and verifies no result on this page.")
+            md.append(f"- Smoke checks (not results): {_smoke_line(smoke_cfgs, smoke)}. "
+                      f"{_smoke_sentence(smoke_cfgs, list(ctx['claims'].values()))}")
     md += _stack_lines(doc, repo, warnings)
     md.append("")
     ev_rows = ctx["evidence"]

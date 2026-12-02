@@ -156,8 +156,32 @@ def test_the_page_labels_a_smoke_check_and_never_as_a_result(lp, env, capsys, tm
             f"comparison") in md
     results = md.split("## The paper's results in Lean", 1)[1].split("## Not formalized", 1)[0]
     assert SMOKE_THM not in results
+    # a smoke theorem that names no claim keeps the sentence that says so
+    assert "to show the comparator set-up works; it states nothing of this package and verifies no result" in md
     rc, _a = page_json(lp, env, capsys, "--html", str(tmp_path / "page.html"))
     assert rc == 0 and "Smoke checks (not results)" in (tmp_path / "page.html").read_text()
+
+
+def test_the_smoke_sentence_names_claims_its_theorems_are():
+    # A field report (2026-12-02): a package marked its helper claims' configuration as a smoke check, and the
+    # page said of its 3,270 theorems that they state "nothing of this package". Counted by name, like the
+    # naming rule, so a declaration Lean generates (a structure field such as Good.smooth) counts too.
+    from lean_pkg import page
+    claims = [{"decl": "Demo.helper"}, {"decl": "Demo.Good.smooth"},
+              {"decl": "Demo.other", "judged_as": "Audit.renamed"}, {"decl": "A.B.thm"}]
+    cfgs = [{"path": "comparator/helpers.json",
+             "theorem_names": ["DemoAudit.Demo.helper", "DemoAudit.Demo.Good.smooth", "Audit.renamed"]},
+            {"path": SMOKE_CFG, "theorem_names": [SMOKE_THM, "A.C.thm"]}]   # a shared last component never counts
+    assert page._smoke_claim_names(cfgs, claims) == (3, 5)
+    s = page._smoke_sentence(cfgs, claims)
+    assert "3 of these 5 theorem(s) name claims of this package" in s
+    assert "a smoke check credits no claim and verifies no result on this page." in s
+    assert "states nothing of this package" not in s
+    plain = [{"path": SMOKE_CFG, "theorem_names": [SMOKE_THM]}]
+    assert page._smoke_claim_names(plain, claims) == (0, 1)
+    assert page._smoke_sentence(plain, claims) == (
+        "Each passed the comparison like the others, to show the comparator set-up works; it states nothing of "
+        "this package and verifies no result on this page.")
 
 
 def test_formalization_main_results_leave_a_smoke_check_out(env):

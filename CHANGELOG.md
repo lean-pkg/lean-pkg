@@ -9,6 +9,15 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Fixed
+
+- The page's smoke-check line no longer says that the smoke theorems
+  "state nothing of this package" when some of them name claims of the
+  package (a configuration of the package's own helper claims marked as a
+  smoke check, 3,270 theorems in a field report): it says how many name
+  claims and that a smoke check credits no claim (#462). Counted by name,
+  so a declaration Lean generates counts too.
+
 ### Documentation
 
 - docs/upgrades/0.30.1: the record of docs-only PR #458 gains its `# Docs:`
