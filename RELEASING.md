@@ -111,6 +111,10 @@ compares each page's words with the page at its tag `vX.Y.Z`.
   test pins that page to the SHA-256 of its current words. A future change
   of words in a released record needs the same: a documented reason here
   and a pin in the test.
+- 0.30.1's page gained, after its release, the sentence that PR #458 (a
+  docs-only pull request) was read for this record, which the record of a
+  docs-only pull request carries and which was missing at the cut (#460);
+  the test pins that page too. No other word changed.
 
 ### The breaking-entries file
 

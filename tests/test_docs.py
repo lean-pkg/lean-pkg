@@ -106,6 +106,8 @@ def test_no_relative_md_link_text_crosses_lines():
 _RELEASED_PAGE_ALLOWED = {
     "0.19.0": ("834ac6d718b6dcbbe8c93d259c5dd81bcf674c753db7ef4b88341e3e7cf926ac",
                "7e89a88 removed a duplicate #285 row after the release"),
+    "0.30.1": ("1c9cb82ca4c52b45e73c29b309d8518b92aa8e1e3b8a6fbd2bdc82fb16e53d4f",
+               "#460 added the missing sentence that PR #458 was read for this record"),
 }
 
 
