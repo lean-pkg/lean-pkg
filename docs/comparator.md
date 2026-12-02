@@ -1492,7 +1492,11 @@ must pass like the others. What the mark changes:
   no smoke check.
 - **Pages.** The page counts every compared theorem in its comparator line,
   as before, and adds a line `Smoke checks (not results): ...` naming each
-  smoke theorem, its configuration and the reason; no result block uses a
+  smoke theorem, its configuration and the reason. When some of those theorems
+  name claims of the package (their `judged_as`, `decl` or `<Prefix>.<decl>`,
+  by name, as a package's helper claims do), the line says how many and that a
+  smoke check credits no claim; otherwise it says they state nothing of the
+  package. No result block uses a
   smoke configuration's Challenge, and the count of statements shown as
   proved leaves them out. `formalization.yaml`'s `status.main_results` leaves
   them out too.

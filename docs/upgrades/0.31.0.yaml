@@ -4,7 +4,21 @@
 # renames both files to the version it cuts, which make release-version prints.
 schema: lean-pkg-upgrade-record/1
 version: 0.31.0
-changes: []
+changes:
+  - pr: 462
+    id: page-smoke-sentence-claims
+    kind: behavior
+    area: page
+    summary: >-
+      The page's smoke-check line said its theorems "state nothing of this package", which is false when a smoke
+      configuration holds the package's own helper claims. When some smoke theorems name claims (their judged_as,
+      decl or <Prefix>.<decl>, by name), the line now says how many and that a smoke check credits no claim; a
+      smoke configuration whose theorems name no claim keeps the old sentence. Nothing is credited differently.
+    action: >-
+      Nothing required. A package whose smoke configuration holds helper claims sees the new sentence at its
+      next page --write; page --check reports the block as stale until then.
+    breaking: false
+    changelog: Fixed
 # Docs: 0.30.1's record gains the missing "PR #458 was read for this record" sentence, pinned as a documented
 # change to a released page (RELEASING.md, "Released records"); no code changes (#460).
 # Docs: proposal 0016 (a summary README page block that links the full page), draft; no code changes (#461).
