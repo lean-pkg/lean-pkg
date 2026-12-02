@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.30.2] - 2026-12-02
+
 ### Changed
 
 - `coverage check` (rule R11), `page --check` and `receipt check` accept a
@@ -46,6 +48,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 - Proposal 0016 (draft): a summary README page block that links the full
   page, chosen in `coverage.yaml`, for companions whose full page is too
   large for a README (#461).
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.30.1] - 2026-11-30
 
