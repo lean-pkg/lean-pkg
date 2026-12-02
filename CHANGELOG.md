@@ -9,6 +9,13 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Documentation
+
+- docs/upgrades/0.30.1: the record of docs-only PR #458 gains its `# Docs:`
+  line and the sentence that it was read for this record, which were
+  missing at the cut (#460). A documented change to a released page:
+  RELEASING.md, "Released records", and a pin in the test.
+
 ## [0.30.1] - 2026-11-30
 
 ### Changed

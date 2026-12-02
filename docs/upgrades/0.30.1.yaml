@@ -20,4 +20,5 @@ changes:
       the new wording.
     breaking: false
     changelog: Changed
+# Docs: the lts-2026.10 release-gate run for 0.30.0 on docs/stacks/lts-2026.10.md; no code changes (#458).
 no_author_change: [458]
