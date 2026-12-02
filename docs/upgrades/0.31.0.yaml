@@ -7,4 +7,5 @@ version: 0.31.0
 changes: []
 # Docs: 0.30.1's record gains the missing "PR #458 was read for this record" sentence, pinned as a documented
 # change to a released page (RELEASING.md, "Released records"); no code changes (#460).
-no_author_change: [460]
+# Docs: proposal 0016 (a summary README page block that links the full page), draft; no code changes (#461).
+no_author_change: [460, 461]
