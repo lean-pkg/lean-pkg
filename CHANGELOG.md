@@ -61,6 +61,14 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   gets its own copy of a shared value, so a change to one record's list can
   no longer change another's. The first write of a registry that still has
   anchors writes them out once.
+- `receipt check` accepts a compared theorem that is a declaration Lean
+  generates (a structure field, an `@[ext]` lemma) when the lower-tier
+  receipt that binds X read it from the built environment (#472), as
+  `coverage check NAME` and `verify`'s preflight do. Its record names no
+  gate receipt, so R11 there found no `claim_axioms`: a field report's 106
+  such theorems failed `receipt check` after `verify` passed. `verify`'s
+  preflight line now counts the compared theorems that needed the receipt,
+  not every generated declaration it confirmed (137 for 106).
 
 ## [0.30.4] - 2026-12-04
 

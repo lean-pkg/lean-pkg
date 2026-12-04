@@ -91,3 +91,18 @@ changes:
       Nothing required. Before pushing a branch, run lean-pkg public-safety NAME --baseline origin/main.
     breaking: false
     changelog: Added
+  - pr: 472
+    id: receipt-check-built-decls
+    kind: behavior
+    area: receipt check
+    summary: >-
+      receipt check's coverage item counts a compared theorem that is a declaration Lean generates (a structure
+      field, an @[ext] lemma) when the lower-tier receipt that binds X read it from the built environment
+      (claim_axioms), as coverage check NAME (#463) and verify's preflight do; it refused them before, since the
+      referee's record names no gate receipt. verify's preflight line now counts only the compared theorems that
+      needed the receipt.
+    action: >-
+      Nothing required. A package whose receipt check failed R11 on generated declarations passes once re-run with
+      this version; its receipts need no rebuild.
+    breaking: false
+    changelog: Fixed

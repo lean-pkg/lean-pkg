@@ -1295,13 +1295,18 @@ def _offline_comparator(_add, doc, claims, configs, sidecar, read_file, invalid:
     p = theorem_mapping_problems(doc, claims, parsed, holes.smoke_paths(sidecar), read_file,
                                  "comparator configuration", built)
     n = sum(len(c["theorem_names"]) for c in parsed)
-    # the decls R11 counted only because the earlier build had them: no file's text declares them
+    # the compared theorems R11 accepted only because the earlier build had their decls: no file's text declares
+    # them (LO field report: the line counted every generated decl the receipt confirmed, 137, not the 106 compared)
     generated = {str(c.get("decl") or "") for c in claims.values()} & set(built)
     generated -= cc.qualified_decls(read_file, list(claims.values()))
+    smoke = holes.smoke_paths(sidecar)
+    needed = {t for c in parsed if c["path"] not in smoke for t in c["theorem_names"]
+              if any(t == d or t.endswith("." + d) for d in generated)}
     _add(check, "fail" if p else "pass", f"each of {n} theorem(s) in {len(parsed)} configuration(s) is the "
            f"declaration of a claim a row names or of an internal or reusable claim (R11)"
-           + (f"; {len(generated)} generated declaration(s) counted because {built_from} read them from the "
-              f"built environment (claim_axioms)" if generated else ""), p)
+           + (f"; {len(needed)} of them are declarations Lean generates (a structure field, an @[ext] lemma), "
+              f"accepted because {built_from} read them from the built environment (claim_axioms)"
+              if needed else ""), p)
 
 
 def _offline_reader(root: pathlib.Path):
