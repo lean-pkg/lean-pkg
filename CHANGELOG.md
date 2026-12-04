@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.30.3] - 2026-12-04
+
 ### Changed
 
 - `verify`'s preflight accepts a compared theorem that is the declaration
@@ -21,6 +23,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   unless their configuration was marked as a smoke check. The check's
   line names the receipt it relied on; `coverage check --file` is
   unchanged.
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.30.2] - 2026-12-02
 
