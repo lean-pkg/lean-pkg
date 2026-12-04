@@ -18,6 +18,20 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   checkout is public history; a field report found one made with a
   personal address, which `public-safety` noticed only after the commit.
   Only the address's domain is printed; never a refusal.
+- `receipt systemd` warns when the unit name holds a private name (a
+  `block:` line of the package's private patterns, a name derived from its
+  registry record, or this machine's host or user name): the unit name is
+  copied into the receipt's job_id, file names and unit properties (#469).
+
+### Changed
+
+- `public-safety` checks path names (#469): every path in the tree and
+  every path a commit added, against the private block patterns (the
+  patterns file's `block:` lines and the record's derived names; the
+  built-in patterns stay on content). A field report found lab machine
+  names in 12 public receipt paths, named after their systemd units, which
+  no scan looked at. A package whose paths hold a private name now fails
+  the scan.
 
 ### Fixed
 

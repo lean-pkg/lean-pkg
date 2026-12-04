@@ -3245,7 +3245,13 @@ absolute paths of a work machine) can carry it in old commits even when the
 current tree is clean. The sequence:
 
 1. `lean-pkg public-safety NAME` scans the tree and every blob and commit
-   message reachable from any ref. Private strings specific to the package
+   message reachable from any ref. Path names count too: every path in the
+   tree and every path a commit added is checked against the private block
+   patterns (the patterns file's `block:` lines and the names derived from the
+   registry record; a hit is `kind: path-name`), since a receipt's file name
+   carries its systemd unit's name. `receipt systemd` warns when the unit name
+   holds such a name, or this machine's host or user name: name a unit after
+   the package and version. Private strings specific to the package
    go in an untracked `.lean-pkg-private-patterns` (one regular expression
    per line; `allow: REGEX` exempts a public string). Hits are printed
    redacted. `promote` runs the same scan and refuses while blocking hits

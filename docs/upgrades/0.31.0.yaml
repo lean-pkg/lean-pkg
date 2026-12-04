@@ -33,3 +33,32 @@ changes:
       older) writes them out in full once, in that commit; a registry maintainer may make that a commit of its own.
     breaking: false
     changelog: Fixed
+  - pr: 469
+    id: public-safety-path-names
+    kind: behavior
+    split: true
+    area: public-safety
+    summary: >-
+      public-safety checks path names: every path in the tree and every path a commit added, against the private
+      block patterns (the patterns file's block lines and the names derived from the registry record; the built-in
+      patterns stay on content). A hit is kind path-name, its path and excerpt redacted. A receipt's file name
+      carries its systemd unit's name, so a unit named after a lab machine published that name.
+    action: >-
+      Run lean-pkg public-safety NAME --history before the next promote or publish. A path that holds a private
+      name is a blocking hit: rename it in a new commit (a tree hit), or, for one only in the history, rewrite the
+      history or export a fresh one (repo export); an allow line exempts a public string.
+    breaking: true
+    changelog: Changed
+  - pr: 469
+    id: receipt-systemd-unit-name-warning
+    kind: behavior
+    split: true
+    area: receipts
+    summary: >-
+      receipt systemd warns on stderr when the unit name holds a private name: a block line of the checkout's
+      private patterns, a name derived from its registry record, or this machine's host or user name. The unit
+      name is copied into the receipt's job_id, file names and unit properties. Never a refusal.
+    action: >-
+      Nothing required. Name a unit after the package and its version (NAME-verify-vX), not after a machine.
+    breaking: false
+    changelog: Added
