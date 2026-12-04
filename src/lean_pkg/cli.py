@@ -147,7 +147,7 @@ from .core import (  # noqa: F401  re-exports, one release (#317)
     event_line_problems, EVENT_LINE_VERSION, event_line_version, _event_log_problem, EVENTS_ENV, EVENTS_NAME,
     events_path, events_source, EVIDENCE_EVENTS, evidence_symlinks, Fail, find_reuse, _fingerprint,
     flush_events, formalization_rel, _GATE_EVENT_KEYS, get_pkg, gh, gh_nwo, git, git_env_set, git_head,
-    GIT_REPO_ENV, _git_show_bytes, git_show_bytes, _git_show_bytes_uncached, GITHUB_URL_RE, _HEX40, HOME, _is_ancestor, is_evidence_path,
+    GIT_REPO_ENV, _git_show_bytes, git_show_bytes, _git_show_bytes_uncached, _NoAliasDumper, _unshared, GITHUB_URL_RE, _HEX40, HOME, _is_ancestor, is_evidence_path,
     is_naive_ts, lake_artifact, LAKE_ARTIFACT_SUFFIXES, LEAN_LIB_RE, lean_pkg_home, LEAN_PKG_HOME_ENV,
     lean_root_namespaces, lease_actor, LEASE_CONTACT_MAX, _LEASE_EVENT_KEYS, lease_expiry,
     lease_expiry_or_none, LEASE_FIELDS, lease_invalid, lease_live, lease_live_or_none, LEASE_OPTIONAL_FIELDS,

@@ -86,6 +86,12 @@ A new version of any lean-pkg format is a schema change: it starts as a
 | Extraction ledger | `--ledger PATH` of `lean-pkg-extract ledger` and `decls` (private; outside the source and the target; `decls` records `target.commit: null`, nothing being committed) | `schema: lean-pkg-extract-ledger/1`, with the comparison method in `method` (`text/1`, or `types/1` with its optional keys `source_type_sha256`, `target_type_sha256` and `types_cleared` per entry and `types` per ledger) | `lean-pkg-extract-ledger/1` with method `text/1` or `types/1`, strictly (exact keys for the method, closed verdicts, duplicate keys refused); a newer `lean-pkg-extract-ledger/N` or an unknown method is refused ("upgrade lean-pkg"); read back by `lean-pkg-extract recheck` only, never by a gate, page or index | none: evidence is never rewritten ([extraction ledger](extract.md#declaration-level-extraction-ledger)) |
 | Upgrade record | `docs/upgrades/<version>.yaml` (this repository) | `schema: lean-pkg-upgrade-record/1` | `lean-pkg-upgrade-record/1` | none needed yet |
 
+The registry is written without YAML anchors or aliases: a value two records
+share is written out in full under each, and on reading each record gets its
+own copy. A write therefore changes only the lines of the records it changes.
+A registry written by lean-pkg 0.30.4 or older may carry `&idNNN` anchors;
+the first write by a newer lean-pkg writes them out once, in that commit.
+
 Blocks and sidecars inside the receipt formats carry their own markers and
 follow the same rule: the sacct seal (`slurm-sacct-seal/1`, in
 `slurm_sacct.schema`), the olean manifest (`olean-manifest/1`) and the

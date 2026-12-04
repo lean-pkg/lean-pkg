@@ -19,6 +19,18 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   personal address, which `public-safety` noticed only after the commit.
   Only the address's domain is printed; never a refusal.
 
+### Fixed
+
+- A registry write no longer rewrites tens of thousands of lines (#468).
+  The registry was dumped with YAML anchors for values records share
+  (mostly empty `aliases`, `depends_on` and `keywords` lists), numbered in
+  file order, so one new anchor renumbered every later anchor and alias: a
+  one-record `claims sync` changed 33,168 lines of a 175,000-line registry.
+  The registry is now written without anchors, and on reading each record
+  gets its own copy of a shared value, so a change to one record's list can
+  no longer change another's. The first write of a registry that still has
+  anchors writes them out once.
+
 ## [0.30.4] - 2026-12-04
 
 ### Changed
