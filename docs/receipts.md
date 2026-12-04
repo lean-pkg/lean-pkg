@@ -2198,6 +2198,13 @@ at X, not at H, and never from the working tree. Modified tracked files in
 the checkout print a WARN at `gate` and `comparator`; `--refuse-dirty` turns
 the WARN into a refusal.
 
+For a public package (status `public` or `upstreamed`, or visibility
+`public`), `gate` also prints a WARN, never a refusal, when the checkout's
+effective author or committer email is not a GitHub noreply address: the
+evidence commit made there is public history. `doctor NAME` reports the same
+as its `identity` line. Set the checkout's own identity first:
+`git -C CHECKOUT config user.email ID+LOGIN@users.noreply.github.com`.
+
 ### Docs-only descendants (opt-in)
 
 An agent that commits only notes inside the package directory (a README, a

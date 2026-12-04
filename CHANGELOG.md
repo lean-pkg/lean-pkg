@@ -9,6 +9,16 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Added
+
+- For a public package (status `public` or `upstreamed`, or visibility
+  `public`), `gate` prints a stderr WARN and `doctor NAME` a warn
+  `identity` line when the checkout's effective author or committer email
+  is not a GitHub noreply address (#467). The evidence commit made in that
+  checkout is public history; a field report found one made with a
+  personal address, which `public-safety` noticed only after the commit.
+  Only the address's domain is printed; never a refusal.
+
 ## [0.30.4] - 2026-12-04
 
 ### Changed

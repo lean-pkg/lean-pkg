@@ -1,0 +1,21 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.30.4. Same keys as 0.30.4.yaml; the human page is docs/upgrades/0.31.0.md.
+# The name 0.31.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.31.0
+changes:
+  - pr: 467
+    id: public-identity-noreply-warning
+    kind: behavior
+    area: gate, doctor
+    summary: >-
+      For a public package (status public or upstreamed, or visibility public), gate prints a stderr WARN and doctor
+      NAME a warn `identity` line when the checkout's effective author or committer email (git var) is not a GitHub
+      noreply address, since the evidence commit made there is public history. Only the address's domain is
+      printed. Never a refusal; doctor NAME of a package that is not public says n/a.
+    action: >-
+      Nothing required. A public package's maintainer who sees the warning sets the checkout's own identity before
+      the next evidence commit: git -C CHECKOUT config user.email ID+LOGIN@users.noreply.github.com.
+    breaking: false
+    changelog: Added
