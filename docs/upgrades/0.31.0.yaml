@@ -1,0 +1,24 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.30.2. Same keys as 0.30.2.yaml; the human page is docs/upgrades/0.31.0.md.
+# The name 0.31.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.31.0
+changes:
+  - pr: 465
+    id: preflight-built-environment-decls
+    kind: behavior
+    area: coverage check
+    summary: >-
+      verify's preflight (its offline coverage check, before any build) counts a claim's decl as declared when the
+      gate receipt committed at HEAD read it from the built environment (its claim_axioms: a claim of claims.yaml
+      at the receipt's commit, not in its missing list), as coverage check NAME, page --check and receipt check
+      have since 0.30.2. A compared theorem that is an internal or reusable claim Lean generates (a structure
+      field, an @[ext] lemma) no longer stops verify; the check's line names the receipt it relied on. The
+      receipts verify writes are judged as before, against the new gate receipt.
+    action: >-
+      Nothing required. A package that kept a helper configuration marked as a smoke check only because verify's
+      preflight refused generated declarations may drop the mark once its gate receipt has claim_axioms; the
+      first verify of a package without such a receipt still reads the files alone.
+    breaking: false
+    changelog: Changed

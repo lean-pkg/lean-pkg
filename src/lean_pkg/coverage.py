@@ -1143,13 +1143,16 @@ UNPOSTED_PROBLEM = ("manuscript.version: unposted: theorem numbers of a private 
 
 def offline_check(text: str, where: str, *, claims_text: str | None = None, claims_where: str = "claims.yaml",
                   configs: dict[str, bytes] | None = None, sidecar: dict | None = None, read_file=None,
-                  profiles: dict | None = None, allow_private: bool = False, draft: bool = False) -> dict:
+                  profiles: dict | None = None, allow_private: bool = False, draft: bool = False,
+                  built: frozenset[str] = frozenset(), built_from: str = "") -> dict:
     """Every check of `coverage check` that needs no registry record and no receipt, on the coverage file's
     text: the coverage/1 schema and its length limits, the manuscript version, lean_pkg_version; with the
     claims file's text, its claims/1 schema, each row's claim ids (present, not superseded) and a warning for
     each reusable claim no row names; with comparator configurations ({path: bytes}), R10/R11 (each theorem
     the declaration of a claim a row names or of an internal or reusable claim; `sidecar` marks smoke
-    configurations; `read_file(rel)` reads the claims' Lean files, skipped when one is unreadable). draft (verify's preflight): placeholder text and an
+    configurations; `read_file(rel)` reads the claims' Lean files, skipped when one is unreadable; `built`, the
+    decls an earlier gate receipt's claim_axioms read from the built environment (built_decls), described by
+    `built_from`). draft (verify's preflight): placeholder text and an
     unposted manuscript are warnings, not problems (`coverage check` and `page` still refuse them).
     {doc, errors, warnings, checks[{check, status pass|fail|warn|skipped, detail}], skipped[]}."""
     from . import claims as claims_mod
@@ -1247,15 +1250,16 @@ def offline_check(text: str, where: str, *, claims_text: str | None = None, clai
         else:
             _add("reusable claims", "pass", "every reusable claim is named by a row")
     _offline_comparator(_add, doc if valid else None, claims, configs, sidecar, read_file,
-                        why_not if not valid else None, claims_text is None)
+                        why_not if not valid else None, claims_text is None, built, built_from)
     for check, why in OFFLINE_SKIPPED:
         _add(check, "skipped", why)
     return out
 
 
 def _offline_comparator(_add, doc, claims, configs, sidecar, read_file, invalid: str | None,
-                        no_claims: bool) -> None:
+                        no_claims: bool, built: frozenset[str] = frozenset(), built_from: str = "") -> None:
     """The R10/R11 entry of offline_check."""
+    from . import comparator_config as cc
     from . import holes
     check = "comparator theorems"
     if configs is None:
@@ -1289,10 +1293,15 @@ def _offline_comparator(_add, doc, claims, configs, sidecar, read_file, invalid:
                + ", ".join(unreadable[:5]) + "): a decl counts only when its file declares it")
         return
     p = theorem_mapping_problems(doc, claims, parsed, holes.smoke_paths(sidecar), read_file,
-                                 "comparator configuration")
+                                 "comparator configuration", built)
     n = sum(len(c["theorem_names"]) for c in parsed)
+    # the decls R11 counted only because the earlier build had them: no file's text declares them
+    generated = {str(c.get("decl") or "") for c in claims.values()} & set(built)
+    generated -= cc.qualified_decls(read_file, list(claims.values()))
     _add(check, "fail" if p else "pass", f"each of {n} theorem(s) in {len(parsed)} configuration(s) is the "
-           f"declaration of a claim a row names or of an internal or reusable claim (R11)", p)
+           f"declaration of a claim a row names or of an internal or reusable claim (R11)"
+           + (f"; {len(generated)} generated declaration(s) counted because {built_from} read them from the "
+              f"built environment (claim_axioms)" if generated else ""), p)
 
 
 def _offline_reader(root: pathlib.Path):
@@ -1392,7 +1401,8 @@ def do_coverage_check_file(file: str, claims_path: str | None, comparator_paths:
 def preflight_at_head(name: str, pkg: dict, repo: pathlib.Path) -> dict:
     """verify's step 0 (#325): at HEAD, the claims/1 check `claims check --file` runs on the claims file
     (refused: its errors), and, when coverage.yaml is committed, offline_check in draft mode against that
-    claims file and the comparator configurations committed at HEAD. Reads only HEAD, never the working tree.
+    claims file and the comparator configurations committed at HEAD; R11 also counts the generated declarations
+    the gate receipt committed at HEAD read from its build (built_decls). Reads only HEAD, never the working tree.
     {ok, claims {file, present, claims, errors[]}, coverage {file, present, ...offline_check} , lines[]}."""
     from . import claims as claims_mod
     from . import comparator_config as cc
@@ -1431,9 +1441,18 @@ def preflight_at_head(name: str, pkg: dict, repo: pathlib.Path) -> dict:
         verdict = f"{where}: coverage: INVALID (1 problem(s); offline)"
         res["lines"] = lines + [verdict, f"  {e}", verdict]
         return res
+    # R11's generated declarations (a structure field, an @[ext] lemma) are in no file's text: before the build,
+    # the gate receipt committed at HEAD is the only evidence that they exist (built_decls; the new gate receipt,
+    # which `coverage check`, `page --check` and `receipt check` read after the run, must show them again)
+    gate_rel = (pkg.get("gate") or {}).get("receipt")
+    lower, _raw = receipt_at_head(repo, gate_rel) if gate_rel else (None, None)
+    built = built_decls(repo, lower)
+    built_from = (f"the gate receipt {gate_rel} (commit {str((lower or {}).get('commit'))[:12]})"
+                  if built else "")
     rep = offline_check(craw.decode("utf-8", errors="replace"), where, claims_text=claims_text,
                         claims_where=f"{rel} at {c12}", configs=cc._configs_at(repo, "HEAD"), sidecar=sidecar,
-                        read_file=claims_mod._reader(repo, "HEAD"), profiles=profiles, draft=True)
+                        read_file=claims_mod._reader(repo, "HEAD"), profiles=profiles, draft=True,
+                        built=built, built_from=built_from)
     res["coverage"].update(present=True, errors=rep["errors"], warnings=rep["warnings"], checks=rep["checks"],
                            skipped=rep["skipped"])
     payload = offline_payload(rep, name, where, rel if claims_text is not None else None,

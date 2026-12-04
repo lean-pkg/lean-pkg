@@ -207,3 +207,60 @@ def test_verify_passes_memory_max_to_the_lower_tier_receipt(lp, vpkg, capsys, mo
     calls.clear()
     verify(lp, capsys, reg, tmp_path)
     assert all("--memory-max" not in c for c in calls)                   # absent: receipt systemd's 8G default
+
+
+# --- R11's generated declarations before the build: the gate receipt committed at HEAD (a field report) ------
+
+GENERATED = "Demo.Good.smooth"          # a structure field: Lean declares it, no line of Demo/Main.lean does
+CLAIMS_GENERATED = CLAIMS + f"""\
+- id: v/good-smooth
+  decl: {GENERATED}
+  kind: lemma
+  summary: The smoothness field of a good kernel.
+  file: Demo/Main.lean
+  status: internal
+"""
+
+
+def _preflight_repo(tmp_path, missing: list[str] | None) -> tuple:
+    """A package whose comparator compares a generated internal claim; with `missing` not None, a gate receipt
+    committed at HEAD whose claim_axioms checked claims.yaml at the package commit, `missing` absent."""
+    repo = tmp_path / "pkg"
+    repo.mkdir(parents=True)
+    _git(repo, "init", "-q")
+    cfg = {"challenge_module": "Challenge", "solution_module": "Solution",
+           "theorem_names": ["Demo.main_bound", GENERATED]}
+    built = commit(repo, {"claims.yaml": CLAIMS_GENERATED, "Demo/Main.lean": LEAN, "comparator.json": json.dumps(cfg),
+                          "coverage.yaml": yaml.safe_dump(COVERAGE, sort_keys=False)})
+    pkg: dict = {}
+    if missing is not None:
+        lower = {"commit": built, "claim_axioms": {"checked": 2 - len(missing), "nonstandard": [], "missing": missing}}
+        commit(repo, {".lean-receipts/gate.json": json.dumps(lower)})
+        pkg = {"gate": {"receipt": ".lean-receipts/gate.json"}}
+    return repo, pkg, built
+
+
+def _r11(res: dict) -> dict:
+    return next(c for c in res["coverage"]["checks"] if c["check"] == "comparator theorems")
+
+
+def test_the_preflight_counts_a_generated_declaration_the_gate_receipt_read(tmp_path):
+    """verify's preflight runs before any build, so R11 cannot see a declaration Lean generates. The gate receipt
+    committed at HEAD read it from the last build (claim_axioms): the preflight counts it, and says so."""
+    from lean_pkg import coverage as cov
+    repo, pkg, built = _preflight_repo(tmp_path, [])
+    res = cov.preflight_at_head("v", pkg, repo)
+    assert res["ok"] is True, res["coverage"]["errors"]
+    detail = _r11(res)["detail"]
+    assert _r11(res)["status"] == "pass"
+    assert (f"1 generated declaration(s) counted because the gate receipt .lean-receipts/gate.json "
+            f"(commit {built[:12]}) read them from the built environment") in detail
+
+
+def test_the_preflight_without_that_evidence_still_refuses_a_generated_declaration(tmp_path):
+    from lean_pkg import coverage as cov
+    for missing in (None, [GENERATED]):          # no gate receipt; a gate receipt whose build lacked it
+        repo, pkg, _built = _preflight_repo(tmp_path / str(missing is None), missing)
+        res = cov.preflight_at_head("v", pkg, repo)
+        assert res["ok"] is False and any(f"'{GENERATED}'" in e for e in res["coverage"]["errors"])
+        assert "generated declaration" not in _r11(res)["detail"]
