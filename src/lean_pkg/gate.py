@@ -602,6 +602,15 @@ def dirty_guard(repo: pathlib.Path, name: str, refuse: bool, expect_branch: str 
     return dirty
 
 
+def identity_guard(repo: pathlib.Path, pkg: dict, name: str) -> None:
+    """A stderr WARN, never a refusal: a public package's checkout whose effective commit email is not a GitHub
+    noreply address (fresh_repo.identity_warning), before the evidence commit is made there."""
+    from .fresh_repo import identity_warning
+    w = identity_warning(repo, pkg, name)
+    if w:
+        print(f"WARN: {w}", file=sys.stderr)
+
+
 COMPARATOR_CONFIG_RE = re.compile(r"^(comparator[^/]*\.json|comparator/config[^/]*\.json)$")
 
 
@@ -1582,6 +1591,7 @@ def _do_gate_check(reg, name, receipt_arg, comparator_arg=None, refuse_private: 
     if not repo.is_dir():
         raise Fail(f"{name}: local_path does not exist: {repo}")
     dirty = dirty_guard(repo, name, refuse_dirty, expect_branch)
+    identity_guard(repo, pkg, name)
     resolved: list[dict] = []
     rp, receipt = load_json_object(locate_evidence_arg(receipt_arg, "receipt", name, repo, resolved), "receipt")
     cp = comp = None
@@ -1666,6 +1676,7 @@ def _do_gate(reg_path, reg, events_p, name, receipt_arg, comparator_arg=None,
     vpkg = pkg if (formalization_rel(pkg) or not formalization_path) \
         else {**pkg, "formalization_yaml": formalization_path}
     dirty = dirty_guard(repo, name, refuse_dirty, expect_branch)
+    identity_guard(repo, pkg, name)
     resolved: list[dict] = []
     rp, receipt = load_json_object(locate_evidence_arg(receipt_arg, "receipt", name, repo, resolved), "receipt")
     cp = comp = None
@@ -1879,6 +1890,7 @@ def _do_comparator(reg_path, reg, events_p, name, receipt_arg, check_only: bool 
     if not repo.is_dir():
         raise Fail(f"{name}: local_path does not exist: {repo}")
     dirty = dirty_guard(repo, name, refuse_dirty)
+    identity_guard(repo, pkg, name)
     cp, comp = load_json_object(locate_evidence_arg(receipt_arg, "comparator receipt", name, repo),
                                 "comparator receipt")
     private = receipt_private_strings([("comparator", cp.read_bytes())], refuse_private, private_sink)

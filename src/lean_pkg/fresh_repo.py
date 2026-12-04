@@ -203,6 +203,41 @@ def noreply_email(email: str) -> bool:
     return NOREPLY_RE.fullmatch(email.strip()) is not None
 
 
+def public_package(pkg: dict) -> bool:
+    """A package whose commits are public history: status public or upstreamed, or visibility public."""
+    return pkg.get("status") in ("public", "upstreamed") or pkg.get("visibility") == "public"
+
+
+def effective_emails(repo: pathlib.Path) -> dict[str, str | None]:
+    """{"author": email, "committer": email} git would use for a commit in `repo` now (`git var`: the local,
+    global and system config and the GIT_AUTHOR_EMAIL/GIT_COMMITTER_EMAIL overrides); None when git has none."""
+    out: dict[str, str | None] = {}
+    for role, var in (("author", "GIT_AUTHOR_IDENT"), ("committer", "GIT_COMMITTER_IDENT")):
+        p = core.git(repo, "var", var)
+        m = re.search(r"<([^<>]*)>", p.stdout) if p.returncode == 0 else None
+        out[role] = m.group(1).strip() if m and m.group(1).strip() else None
+    return out
+
+
+def identity_warning(repo: pathlib.Path, pkg: dict, name: str) -> str | None:
+    """LO field report: for a public package, the warning when the checkout's effective author or committer
+    email is not a GitHub noreply address (the evidence commit made there is public history); None when the
+    package is not public or both are noreply. The address is never printed: only its domain."""
+    if not public_package(pkg):
+        return None
+    bad = []
+    for role, email in effective_emails(repo).items():
+        if email is None:
+            bad.append(f"{role}: none set")
+        elif not noreply_email(email):
+            bad.append(f"{role}: an address at {email.rpartition('@')[2] or '?'}")
+    if not bad:
+        return None
+    return (f"{name}: the checkout's commit identity is not a GitHub noreply address ({'; '.join(bad)}), and a "
+            f"commit made there (the evidence commit) is public history: set one in this checkout first, "
+            f"`git -C {repo} config user.email ID+LOGIN@users.noreply.github.com`")
+
+
 def parse_identity(text: str) -> tuple[str, str]:
     m = _IDENT_RE.fullmatch(text or "")
     if not m or not m.group(1):
