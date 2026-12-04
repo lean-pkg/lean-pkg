@@ -78,7 +78,7 @@ registry adds [`lease claim`](lease-claim.md) before work. At any point
 | [`lean-pkg formalization kept`](formalization-kept.md) | the canonical kept view of formalization.yaml (derived keys removed) and its SHA-256, for a release-input audit; --against REV: exit 1 when a kept key changed (read-only) |
 | [`lean-pkg palomar`](palomar.md) | Palomar: prepare (build a submission bundle), check (read-only readiness), port-modules (plan or write the module-system port); no network |
 | [`lean-pkg palomar prepare`](palomar-prepare.md) | build the submission bundle (formalization.yaml, comparator configs, receipts, README.txt, MANIFEST.sha256); event palomar-prepared |
-| [`lean-pkg palomar check`](palomar-check.md) | read-only, offline: every gap to Palomar's mechanical rules at one commit (module headers, toolchain floor, comparator configs, formalization.yaml, licence, repository); exit 0 ready / 1 gaps |
+| [`lean-pkg palomar check`](palomar-check.md) | read-only (offline unless --rules-status): every gap to Palomar's mechanical rules at one commit (module headers, toolchain floor, comparator configs, formalization.yaml, licence, repository); exit 0 ready / 1 gaps |
 | [`lean-pkg palomar port-modules`](palomar-port-modules.md) | plan (dry run, default) or --write the mechanical port of the package's tracked .lean files to Lean's module system; never commits |
 | [`lean-pkg reservoir`](reservoir.md) | Reservoir: check (read-only listing criteria) |
 | [`lean-pkg reservoir check`](reservoir-check.md) | would Reservoir list this package? read-only; exit 0 eligible / 1 not |

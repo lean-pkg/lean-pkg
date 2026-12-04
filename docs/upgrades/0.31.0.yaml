@@ -106,3 +106,17 @@ changes:
       this version; its receipts need no rebuild.
     breaking: false
     changelog: Fixed
+  - pr: 473
+    id: palomar-rules-status-and-age
+    kind: command
+    area: palomar check
+    summary: >-
+      palomar check --rules-status (network opt-in: the GitHub API only, no package needed) names which of the three
+      pinned PalomarSubmission rule files (browser-preflight-policy.json, toolchains.json, README.md) changed between
+      the pin and its HEAD, by git blob id; exit 0 unchanged, 1 changed, and no answer is never called unchanged.
+      The rules: line gives the pinned rules' age in days, with a WARN past 30 (JSON rules.age_days, rules.stale);
+      neither changes the verdict.
+    action: >-
+      Nothing required. When the rules: line warns, run lean-pkg palomar check --rules-status.
+    breaking: false
+    changelog: Added

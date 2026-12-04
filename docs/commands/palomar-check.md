@@ -8,13 +8,13 @@ title: lean-pkg palomar check
 
 # lean-pkg palomar check
 
-read-only, offline: every gap to Palomar's mechanical rules at one commit (module headers, toolchain floor, comparator configs, formalization.yaml, licence, repository); exit 0 ready / 1 gaps.
+read-only (offline unless --rules-status): every gap to Palomar's mechanical rules at one commit (module headers, toolchain floor, comparator configs, formalization.yaml, licence, repository); exit 0 ready / 1 gaps.
 
 ## Usage
 
 ```text
-lean-pkg palomar check [--rev REV] [--config PATH] [--rules FILE] [--repo DIR] [--json]
-                       NAME
+lean-pkg palomar check [--rules-status] [--rev REV] [--config PATH] [--rules FILE]
+                       [--repo DIR] [--json] [NAME]
 ```
 
 ## Arguments and flags
@@ -22,6 +22,7 @@ lean-pkg palomar check [--rev REV] [--config PATH] [--rules FILE] [--repo DIR] [
 | Argument or flag | Description |
 |---|---|
 | `NAME` |   |
+| `--rules-status` | network (the GitHub API): which of the three pinned rule files changed between the pin and PalomarSubmission's HEAD; no package needed, nothing judged; exit 0 unchanged, 1 changed |
 | `--rev REV` | the commit to judge (default: the gate-bound commit, else HEAD) |
 | `--config PATH` | judge only this comparator configuration (Palomar verifies the one a submission names); default: the record's palomar_config (update --palomar-config), else every configuration tracked at the commit, each with its own verdict |
 | `--rules FILE` | a newer PalomarSubmission browser-preflight-policy.json (schema 1) downloaded by hand; default: the rules pinned at PalomarSubmission d4e41c1d5b0d (read 2026-10-16) |

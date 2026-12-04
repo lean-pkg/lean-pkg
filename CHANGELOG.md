@@ -39,6 +39,13 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   A field report: each push of a branch rescanned the whole history
   (about 13 minutes) and the same 8 hits, already public on main, were
   sorted out by hand; the second clone needed a scratch registry.
+- `palomar check --rules-status` (network: the GitHub API only; no
+  package needed) names which of the three pinned PalomarSubmission rule
+  files changed between the pin and its HEAD; exit 0 unchanged, 1 changed
+  (#473). The `rules:` line now gives the pinned rules' age, with a WARN
+  past 30 days (JSON `rules.age_days`, `rules.stale`). A field report: the
+  rules were read 49 days before a run, and whether they had changed was
+  checked by hand.
 
 ### Changed
 

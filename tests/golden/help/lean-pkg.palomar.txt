@@ -5,9 +5,10 @@ positional arguments:
   {prepare,check,port-modules}
     prepare             build the submission bundle (formalization.yaml, comparator configs,
                         receipts, README.txt, MANIFEST.sha256); event palomar-prepared
-    check               read-only, offline: every gap to Palomar's mechanical rules at one commit
-                        (module headers, toolchain floor, comparator configs, formalization.yaml,
-                        licence, repository); exit 0 ready / 1 gaps
+    check               read-only (offline unless --rules-status): every gap to Palomar's
+                        mechanical rules at one commit (module headers, toolchain floor,
+                        comparator configs, formalization.yaml, licence, repository); exit 0 ready
+                        / 1 gaps
     port-modules        plan (dry run, default) or --write the mechanical port of the package's
                         tracked .lean files to Lean's module system; never commits
 

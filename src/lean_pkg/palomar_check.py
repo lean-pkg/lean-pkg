@@ -1,5 +1,5 @@
 # lean-pkg palomar check -- read-only Palomar readiness of one package at one commit (no network)
-"""`lean-pkg palomar check NAME [--rev REV] [--config PATH] [--rules FILE] [--repo DIR] [--json]`.
+"""`lean-pkg palomar check NAME [--rev REV] [--config PATH] [--rules FILE] [--repo DIR] [--json] | palomar check --rules-status [--json]`.
 
 Lists every gap between the package, at one commit, and the mechanical rules Palomar's verifier
 applies before it builds anything. Each gap is {code, severity, paths, detail, fix}. Read-only and
@@ -29,6 +29,9 @@ The rules and where they come from (Palomar's floor moves, so they are dated):
   source requirements": the licence file names, the formalization.yaml minimum, the Challenge limits).
 - `--rules FILE` replaces the policy part with a newer `browser-preflight-policy.json` (schema 1)
   downloaded by hand; lean-pkg never fetches it.
+- The `rules:` line gives the pinned rules' age (days since they were read) and a WARN past
+  RULES_AGE_WARN_DAYS. `--rules-status` (network opt-in, the GitHub API only, no package needed) says which
+  of the three files changed between the pin and PalomarSubmission's HEAD, and changes nothing.
 
 This is a predictive, non-authoritative check, like Palomar's own browser preflight: the verifier
 repeats every check, confirms headers with Lean's parser, and checks more than this (see
@@ -37,6 +40,7 @@ NOT_CHECKED).
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import pathlib
 import posixpath
@@ -58,6 +62,73 @@ RULES_SOURCE = {
     "retrieved": "2026-10-16",
     "files": ["browser-preflight-policy.json", "toolchains.json", "README.md"],
 }
+
+RULES_AGE_WARN_DAYS = 30        # LO field report: rules read 49 days before a run, with no age shown
+RULES_API_REPO = "/repos/PalomarRegistry/PalomarSubmission"
+
+
+def _today() -> dt.date:
+    return dt.date.today()
+
+
+def rules_age(source: dict) -> int | None:
+    """Days since the pinned rules were read (RULES_SOURCE["retrieved"]); None for --rules FILE."""
+    if source.get("kind") != "pinned":
+        return None
+    return (_today() - dt.date.fromisoformat(source["retrieved"])).days
+
+
+def rules_status(fetch) -> dict:
+    """Which of RULES_SOURCE["files"] differ between the pin and PalomarSubmission's HEAD, by their git blob ids
+    (`fetch(path) -> (status, body)` against api.github.com: ci_github.api_fetch). A file absent at one side
+    counts as changed. Any other answer, or none, is a Fail: an unchecked file is never called unchanged."""
+    from . import ci_github
+
+    def get(path: str):
+        try:
+            status, body = fetch(path)
+        except ci_github.FetchError as e:
+            raise core.Fail(f"--rules-status: could not reach the GitHub API ({e})") from e
+        if status == 404:
+            return None
+        if status != 200:
+            raise core.Fail(f"--rules-status: the GitHub API answered {status} for {path}; nothing is concluded")
+        try:
+            return json.loads(body)
+        except ValueError as e:
+            raise core.Fail(f"--rules-status: the GitHub API's answer for {path} is not JSON") from e
+
+    head = get(f"{RULES_API_REPO}/commits/HEAD")
+    if not isinstance(head, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(head.get("sha") or "")):
+        raise core.Fail("--rules-status: PalomarSubmission's HEAD could not be read")
+    pin = RULES_SOURCE["commit"]
+    files = []
+    for rel in RULES_SOURCE["files"]:
+        blobs = []
+        for ref in (pin, head["sha"]):
+            meta = get(f"{RULES_API_REPO}/contents/{rel}?ref={ref}")
+            blobs.append(meta.get("sha") if isinstance(meta, dict) else None)
+        files.append({"file": rel, "pin_blob": blobs[0], "head_blob": blobs[1],
+                      "changed": blobs[0] is None or blobs[0] != blobs[1]})
+    committed = str(((head.get("commit") or {}).get("committer") or {}).get("date") or "")[:10]
+    return {"pin": pin, "pin_committed": RULES_SOURCE["committed"], "head": head["sha"],
+            "head_committed": committed or None, "files": files,
+            "changed": [f["file"] for f in files if f["changed"]]}
+
+
+def rules_status_lines(st: dict) -> list[str]:
+    same = [f["file"] for f in st["files"] if not f["changed"]]
+    head = (f"rules-status: PalomarSubmission HEAD {st['head'][:12]}"
+            + (f" (committed {st['head_committed']})" if st["head_committed"] else "")
+            + f" against the pin {st['pin'][:12]} (committed {st['pin_committed']})")
+    if st["head"] == st["pin"]:
+        return [head + ": the pin is HEAD; nothing changed"]
+    return [head,
+            "  changed since the pin: " + (", ".join(st["changed"]) or "none"),
+            "  unchanged: " + (", ".join(same) or "none")] + (
+        ["  next: read the changed files at HEAD; `--rules FILE` takes a newer browser-preflight-policy.json "
+         "(README-derived rules stay pinned)"] if st["changed"] else [])
+
 
 # The parts of browser-preflight-policy.json (schema 1) at RULES_SOURCE["commit"] this check reads.
 DEFAULT_POLICY = {
@@ -100,7 +171,7 @@ _SHADOW_CLAUSE = "a Challenge module root shadowed by a dependency"
 # a bare root this generic is likely to be a dependency's top-level module too (#404)
 GENERIC_ROOTS = ("Challenge", "Solution", "Main")
 
-USAGE = "usage: lean-pkg palomar check NAME [--rev REV] [--config PATH] [--rules FILE] [--repo DIR] [--json]"
+USAGE = "usage: lean-pkg palomar check NAME [--rev REV] [--config PATH] [--rules FILE] [--repo DIR] [--json] | palomar check --rules-status [--json]"
 
 
 # --------------------------------------------------------------------------
@@ -887,7 +958,9 @@ def check(pkg: dict, repo: pathlib.Path, commit: str, policy: dict, source: dict
             "config_source": config_source, "per_config": per_config,
             **facts,
             "counts": {"error": errors, "warn": len(gaps) - errors}, "gaps": gaps,
-            "rules": {**source, "toolchain_minimum": policy["toolchain"]["minimum"]},
+            "rules": {**source, "toolchain_minimum": policy["toolchain"]["minimum"],
+                      "age_days": rules_age(source),
+                      "stale": (rules_age(source) or 0) > RULES_AGE_WARN_DAYS},
             "not_checked": not_checked(tree)}
 
 
@@ -919,9 +992,13 @@ def report_lines(name: str, rep: dict, commit_source: str) -> list[str]:
         lines += [f"        {p}" for p in g["paths"]]
         lines.append(f"        fix: {g['fix']}")
     r = rep["rules"]
-    lines.append(f"rules: {'PalomarSubmission@' + r['commit'][:12] + ' (committed ' + r['committed'] + ', read ' + r['retrieved'] + ')' if r.get('kind') == 'pinned' else '--rules ' + str(r.get('path'))}; "
+    age = f", {r['age_days']} day(s) ago" if r.get("age_days") is not None else ""
+    lines.append(f"rules: {'PalomarSubmission@' + r['commit'][:12] + ' (committed ' + r['committed'] + ', read ' + r['retrieved'] + age + ')' if r.get('kind') == 'pinned' else '--rules ' + str(r.get('path'))}; "
                  f"toolchain minimum {r['toolchain_minimum']}; {rep['lean_files']} .lean file(s), "
                  f"{rep['missing_module']} without a module header")
+    if r.get("stale"):
+        lines.append(f"WARN: the pinned rules were read {r['age_days']} days ago (more than {RULES_AGE_WARN_DAYS}): "
+                     f"`lean-pkg palomar check --rules-status` says whether they changed upstream")
     lines.append("not checked (Palomar's verifier does): " + "; ".join(rep["not_checked"]))
     if rep["gaps"]:
         lines.append(verdict(name, rep))
@@ -1017,6 +1094,16 @@ def audit_finding(pkg: dict, repo: pathlib.Path) -> dict | None:
 
 
 def cmd_check(args) -> int:
+    if getattr(args, "rules_status", False):
+        from . import ci_github
+        st = rules_status(ci_github.api_fetch())
+        if getattr(args, "json_out", False):
+            core.print_json({"ok": not st["changed"], **st})
+        else:
+            print("\n".join(rules_status_lines(st)))
+        return 1 if st["changed"] else 0
+    if not args.name:
+        raise core.UsageError("palomar check NAME: name the package (only --rules-status runs without one)")
     reg = core.load_registry(core.registry_path(args))
     override = None
     if getattr(args, "repo", None) is not None:
@@ -1039,10 +1126,13 @@ def cmd_check(args) -> int:
 
 
 def add_parser(psub, add_json) -> None:
-    p = psub.add_parser("check", help="read-only, offline: every gap to Palomar's mechanical rules at one commit "
+    p = psub.add_parser("check", help="read-only (offline unless --rules-status): every gap to Palomar's mechanical rules at one commit "
                                       "(module headers, toolchain floor, comparator configs, formalization.yaml, "
                                       "licence, repository); exit 0 ready / 1 gaps")
-    p.add_argument("name")
+    p.add_argument("name", nargs="?", default=None)
+    p.add_argument("--rules-status", dest="rules_status", action="store_true",
+                   help="network (the GitHub API): which of the three pinned rule files changed between the pin and "
+                        "PalomarSubmission's HEAD; no package needed, nothing judged; exit 0 unchanged, 1 changed")
     p.add_argument("--rev", default=None, metavar="REV",
                    help="the commit to judge (default: the gate-bound commit, else HEAD)")
     p.add_argument("--config", default=None, metavar="PATH",

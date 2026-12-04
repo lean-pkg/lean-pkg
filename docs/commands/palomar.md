@@ -21,7 +21,7 @@ lean-pkg palomar [common flags] [COMMAND]
 ## Subcommands
 
 - [`lean-pkg palomar prepare`](palomar-prepare.md): build the submission bundle (formalization.yaml, comparator configs, receipts, README.txt, MANIFEST.sha256); event palomar-prepared
-- [`lean-pkg palomar check`](palomar-check.md): read-only, offline: every gap to Palomar's mechanical rules at one commit (module headers, toolchain floor, comparator configs, formalization.yaml, licence, repository); exit 0 ready / 1 gaps
+- [`lean-pkg palomar check`](palomar-check.md): read-only (offline unless --rules-status): every gap to Palomar's mechanical rules at one commit (module headers, toolchain floor, comparator configs, formalization.yaml, licence, repository); exit 0 ready / 1 gaps
 - [`lean-pkg palomar port-modules`](palomar-port-modules.md): plan (dry run, default) or --write the mechanical port of the package's tracked .lean files to Lean's module system; never commits
 
 ## Exit codes
