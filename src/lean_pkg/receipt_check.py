@@ -672,12 +672,17 @@ def coverage_check(c: Checks, repo: pathlib.Path, pkg: dict, found: dict | None 
     if not core.tracked_at(repo, cov.DEFAULT_COVERAGE_FILE):
         c.add(cid, SKIP, f"no {cov.DEFAULT_COVERAGE_FILE} at the published ref")
         return
+    lower = (found or {}).get("lower") or []
+    # R11 counts a generated declaration (a structure field, an @[ext] lemma) by the claim_axioms of the gate
+    # receipt (coverage.built_decls); the referee's record names none, so the lower-tier receipt that binds X is it
+    # (LO field report: receipt check refused 106 such theorems that coverage check NAME accepted)
+    if lower:
+        pkg = {**pkg, "gate": {**(pkg.get("gate") or {}), "receipt": lower[0]["path"]}}
     try:
         doc, claims, warnings = cov.load_checked(pkg, repo, None, False)
     except core.Fail as e:
         c.add(cid, FAIL, " ".join(str(e).split()))
         return
-    lower = (found or {}).get("lower") or []
     unlisted = cov.unlisted_assumption_warnings(doc, claims, repo, lower[0]["data"], lower[0]["path"]) if lower \
         else []
     c.add(cid, PASS, f"{cov.DEFAULT_COVERAGE_FILE}: {len(doc['rows'])} row(s); every compared theorem is the "

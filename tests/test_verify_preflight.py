@@ -253,8 +253,9 @@ def test_the_preflight_counts_a_generated_declaration_the_gate_receipt_read(tmp_
     assert res["ok"] is True, res["coverage"]["errors"]
     detail = _r11(res)["detail"]
     assert _r11(res)["status"] == "pass"
-    assert (f"1 generated declaration(s) counted because the gate receipt .lean-receipts/gate.json "
-            f"(commit {built[:12]}) read them from the built environment") in detail
+    assert (f"1 of them are declarations Lean generates (a structure field, an @[ext] lemma), accepted because "
+            f"the gate receipt .lean-receipts/gate.json (commit {built[:12]}) read them from the built environment"
+            ) in detail
 
 
 def test_the_preflight_without_that_evidence_still_refuses_a_generated_declaration(tmp_path):
@@ -263,4 +264,28 @@ def test_the_preflight_without_that_evidence_still_refuses_a_generated_declarati
         repo, pkg, _built = _preflight_repo(tmp_path / str(missing is None), missing)
         res = cov.preflight_at_head("v", pkg, repo)
         assert res["ok"] is False and any(f"'{GENERATED}'" in e for e in res["coverage"]["errors"])
-        assert "generated declaration" not in _r11(res)["detail"]
+        assert "declarations Lean generates" not in _r11(res)["detail"]
+
+
+def test_the_count_names_only_the_compared_theorems_that_needed_the_receipt(tmp_path):
+    """LO field report: the line said 137, every generated decl the receipt confirmed; 106 were compared."""
+    from lean_pkg import coverage as cov
+    extra = CLAIMS_GENERATED + """\
+- id: v/good-other
+  decl: Demo.Good.other
+  kind: lemma
+  summary: Another field, compared by no configuration.
+  file: Demo/Main.lean
+  status: internal
+"""
+    repo = tmp_path / "pkg"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    cfg = {"challenge_module": "Challenge", "solution_module": "Solution",
+           "theorem_names": ["Demo.main_bound", GENERATED]}
+    built = commit(repo, {"claims.yaml": extra, "Demo/Main.lean": LEAN, "comparator.json": json.dumps(cfg),
+                          "coverage.yaml": yaml.safe_dump(COVERAGE, sort_keys=False)})
+    lower = {"commit": built, "claim_axioms": {"checked": 3, "nonstandard": [], "missing": []}}
+    commit(repo, {".lean-receipts/gate.json": json.dumps(lower)})
+    res = cov.preflight_at_head("v", {"gate": {"receipt": ".lean-receipts/gate.json"}}, repo)
+    assert res["ok"] is True and "; 1 of them are declarations Lean generates" in _r11(res)["detail"]
