@@ -77,3 +77,17 @@ changes:
       submission: lean-pkg update NAME --palomar-config REL.
     breaking: false
     changelog: Added
+  - pr: 471
+    id: public-safety-baseline-and-repo
+    kind: command
+    area: public-safety
+    summary: >-
+      public-safety gains --baseline REF and --repo DIR. With --baseline, history reachable from REF is not scanned,
+      a tree hit that the same file at REF also has is pre-existing, and ok and the exit code count the new hits
+      only (JSON baseline {ref, commit, new_hits, preexisting_hits}, and baseline new or pre-existing on each hit).
+      --repo scans another checkout for one call, with the registered checkout's untracked patterns file when the
+      checkout has none (JSON repo_override).
+    action: >-
+      Nothing required. Before pushing a branch, run lean-pkg public-safety NAME --baseline origin/main.
+    breaking: false
+    changelog: Added

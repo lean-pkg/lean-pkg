@@ -3257,6 +3257,12 @@ current tree is clean. The sequence:
    redacted. `promote` runs the same scan and refuses while blocking hits
    remain. Warn-only hits (the `latex-label` family and `warn:` lines) are
    printed as `WARN` lines and do not block unless `--strict` is given.
+   Before a push of a branch, `--baseline origin/main` counts only what is
+   new since main: history reachable from it is not scanned (much faster on
+   a long history), a tree hit the same file at main also has is listed as
+   pre-existing, and the exit code counts the new hits only. `--repo DIR`
+   scans another clone for one call, with the registered checkout's
+   untracked patterns file when DIR has none.
 2. Fix the hits. A hit only in the tree is fixed with a commit, followed by
    a new gate, since the gate-bound commit changes. A hit in the history
    needs a history rewrite, or, simpler, a fresh-history export:

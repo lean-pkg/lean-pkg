@@ -1,5 +1,6 @@
 # lean-pkg public-safety -- private strings in a package's tree and git history
-"""`lean-pkg public-safety NAME [--history|--no-history] [--strict]` (#35, #36): before a package
+"""`lean-pkg public-safety NAME [--history|--no-history] [--strict] [--repo DIR] [--baseline REF]` (#35, #36;
+--repo and --baseline: a field report, scanning a branch before its push): before a package
 goes public, scan what would be published (the working tree git would ship) and, by default,
 everything the public flip exposes (every blob, commit message, author and committer identity,
 annotated tag and branch or tag name reachable from any ref, the approach of lean-pkg's own
@@ -75,6 +76,7 @@ import os
 import pathlib
 import re
 import subprocess
+import sys
 import zlib
 
 from . import core
@@ -1092,16 +1094,23 @@ def is_patterns_file(rel: str) -> bool:
 
 
 def scan_tree(sc: Scanner, root: pathlib.Path, git_mode: bool = True,
-              skipped: list[dict] | None = None) -> tuple[list[dict], list[str], bool]:
+              skipped: list[dict] | None = None,
+              base_paths: set[str] | None = None) -> tuple[list[dict], list[str], bool]:
     """(hits, warnings, patterns file tracked). A symbolic link is scanned as its target string (what
-    git stores and publishes); files not fully scanned go to skipped."""
+    git stores and publishes); files not fully scanned go to skipped. base_paths (--baseline): the paths
+    tracked at the baseline; a path-name hit on one of them is pre-existing, decided here, where the path is
+    still unredacted (the hit's own path is redacted, so it cannot be matched afterwards)."""
     files, tracked, is_git = tree_files(root, git_mode)
     hits: list[dict] = []
     warnings: list[str] = []
     skipped = [] if skipped is None else skipped
     pf_tracked = False
     for rel in files:
-        hits += path_name_hits(sc, "tree", rel)
+        named = path_name_hits(sc, "tree", rel)
+        if base_paths is not None and rel in base_paths:
+            for h in named:
+                h["baseline"] = "pre-existing"
+        hits += named
         if is_patterns_file(rel):
             if is_git and rel in tracked:
                 pf_tracked = True
@@ -1212,16 +1221,19 @@ def _short_ref(ref: str) -> str | None:
     return None
 
 
-def scan_history(sc: Scanner, root: pathlib.Path, skipped: list[dict] | None = None) -> list[dict]:
+def scan_history(sc: Scanner, root: pathlib.Path, skipped: list[dict] | None = None,
+                 exclude: str | None = None) -> list[dict]:
     """Every blob reachable from any ref under the scanned directory (once each, labelled by one path
     it had and the commit that introduced it; a symbolic link's blob is its target string), every
     commit message touching it, every author and committer identity of those commits, every annotated
     tag (name, tagger identity, message) and every branch and tag name. Root is the repository top
-    when the whole repository is scanned."""
+    when the whole repository is scanned. exclude (--baseline): a commit; blobs, commit messages and
+    identities reachable from it are not scanned (pre-existing); annotated tags and ref names still are."""
     skipped = [] if skipped is None else skipped
     prefix = core.git(root, "rev-parse", "--show-prefix").stdout.strip()
     skip = _clean_blob_shas(root)
-    listing = core.git(root, "rev-list", "--all", "--objects").stdout
+    not_base = ["--not", exclude] if exclude else []
+    listing = core.git(root, "rev-list", "--all", "--objects", *not_base).stdout
     check = _batch(root, ["cat-file", "--batch-check=%(objecttype) %(objectname) %(rest)"],
                    listing.encode()).decode("utf-8", errors="replace")
     blobs: dict[str, str] = {}
@@ -1272,7 +1284,7 @@ def scan_history(sc: Scanner, root: pathlib.Path, skipped: list[dict] | None = N
     in_tree = set(core.git(root, "ls-files", "-z").stdout.split("\0"))
     added: dict[str, str] = {}
     commit = None
-    for line in core.git(root, "log", "--all", "--no-renames", "--diff-filter=A", "--name-only",
+    for line in core.git(root, "log", "--all", *not_base, "--no-renames", "--diff-filter=A", "--name-only",
                          "--format=%x00%H", *scope).stdout.splitlines():
         if line.startswith("\0"):
             commit = line[1:].strip()
@@ -1287,7 +1299,7 @@ def scan_history(sc: Scanner, root: pathlib.Path, skipped: list[dict] | None = N
     for path, sha in added.items():
         if path not in in_tree:
             hits += path_name_hits(sc, "history", path, sha)
-    log = core.git(root, "log", "--all", "--format=%H%x00%B%x1e", *scope)
+    log = core.git(root, "log", "--all", *not_base, "--format=%H%x00%B%x1e", *scope)
     for rec in log.stdout.split("\x1e"):
         sha, _, msg = rec.strip("\n").partition("\0")
         if not sha:
@@ -1298,7 +1310,7 @@ def scan_history(sc: Scanner, root: pathlib.Path, skipped: list[dict] | None = N
     # author and committer identities: published with every commit; each distinct one once, labelled
     # by the oldest commit carrying it (git log lists newest first)
     idents: dict[tuple[str, str], str] = {}
-    log = core.git(root, "log", "--all", "--format=%H%x00%an%x00%ae%x00%cn%x00%ce", *scope)
+    log = core.git(root, "log", "--all", *not_base, "--format=%H%x00%an%x00%ae%x00%cn%x00%ce", *scope)
     for line in log.stdout.splitlines():
         f = line.split("\0")
         if len(f) == 5:
@@ -1356,7 +1368,7 @@ def scan(pkg: dict, root: pathlib.Path, history: bool = True,
          patterns_root: pathlib.Path | None = None, source_repo: pathlib.Path | None = None,
          export: bool = False, strict: bool = False, whole_repo: bool = False,
          gzip_limit: int | None = None, public_allow_root: pathlib.Path | None = None,
-         used_allow: set[int] | None = None) -> dict:
+         used_allow: set[int] | None = None, baseline: str | None = None) -> dict:
     """The scan result as the --json payload body: ok, hits[], tree_hits, history_hits, block_hits,
     warn_hits, strict, scope, skipped[], decoded[] (gzip files and blobs decoded, #8), gzip_limit,
     patterns_source, warnings[]. ok: no blocking hit (strict: no
@@ -1365,7 +1377,10 @@ def scan(pkg: dict, root: pathlib.Path, history: bool = True,
     (default: root). whole_repo=True (promotion): when root is a subdirectory of its git repository,
     the whole repository is scanned (tree, every blob, every commit), since making the GitHub
     repository public publishes all of it; the package's patterns file still applies. used_allow (#340):
-    a set that receives the line numbers of the patterns file's `allow:` lines the scan used."""
+    a set that receives the line numbers of the patterns file's `allow:` lines the scan used. baseline
+    (LO field report, --baseline REF): history reachable from REF is not scanned, a tree hit whose pattern
+    and excerpt the same file at REF also has is pre-existing, and ok counts the new hits only; each hit
+    carries baseline: new | pre-existing."""
     scope, prefix = "package", ""
     if whole_repo and not export:
         rs = repository_scope(root)
@@ -1376,10 +1391,18 @@ def scan(pkg: dict, root: pathlib.Path, history: bool = True,
     sc = Scanner(pkg, patterns_root or root, source_repo or root, scope_prefix=prefix, gzip_limit=gzip_limit,
                  public_allow_root=public_allow_root)
     skipped: list[dict] = []
-    tree, warnings, pf_tracked = scan_tree(sc, root, git_mode=not export, skipped=skipped)
+    base = resolve_baseline(root, baseline) if baseline is not None else None
+    base_paths = set(core.git(root, "ls-tree", "-r", "--name-only", "-z", base).stdout.split("\0")) - {""} \
+        if base is not None else None
+    tree, warnings, pf_tracked = scan_tree(sc, root, git_mode=not export, skipped=skipped, base_paths=base_paths)
     history = bool(history and not export and core.git_head(root) is not None)
-    hist = scan_history(sc, root, skipped) if history else []
+    hist = scan_history(sc, root, skipped, base) if history else []
     hits = tree + hist
+    if base is not None:
+        old = preexisting_tree_hits(sc, root, base, tree)
+        for h in hits:
+            h["baseline"] = "pre-existing" if h.get("baseline") == "pre-existing" or any(h is o for o in old) \
+                else "new"
     if used_allow is not None:
         used_allow.update(sc.used_allow_lines())
     source = {"file": PATTERNS_FILE if sc.file_present else None, "file_patterns": sc.n_file,
@@ -1393,7 +1416,10 @@ def scan(pkg: dict, root: pathlib.Path, history: bool = True,
               "derived": sorted({p.label for p in sc.derived}),
               "internal_paths": [f"{d}/" for d in INTERNAL_DIRS] + [f"*{s}" for s in INTERNAL_SUFFIXES]}
     n_warn = sum(1 for h in hits if h["severity"] == WARN)
-    return {"ok": not blocking(hits, strict), "hits": hits, "tree_hits": len(tree), "history_hits": len(hist),
+    new = [h for h in hits if h.get("baseline", "new") == "new"]
+    return {"ok": not blocking(new, strict), "hits": hits,
+            "baseline": {"ref": baseline, "commit": base, "new_hits": len(new),
+                         "preexisting_hits": len(hits) - len(new)} if base is not None else None, "tree_hits": len(tree), "history_hits": len(hist),
             "block_hits": len(hits) - n_warn, "warn_hits": n_warn, "strict": bool(strict),
             "latex_label_hits": sum(1 for h in hits if h["pattern"] == "latex-label"),
             "history_scanned": history, "scope": scope, "package_prefix": prefix,
@@ -1402,6 +1428,38 @@ def scan(pkg: dict, root: pathlib.Path, history: bool = True,
             "decoded": sc.decoded, "gzip_limit": sc.gzip_limit,
             "builtins_only": sc.n_file - sc.n_file_warn == 0,
             "patterns_source": source, "warnings": sc.problems + warnings}
+
+
+def resolve_baseline(root: pathlib.Path, ref: str) -> str:
+    """The commit --baseline REF names (a branch, a remote branch, a tag or a SHA), else a Fail."""
+    p = core.git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if p.returncode != 0 or not p.stdout.strip():
+        raise core.Fail(f"--baseline {ref}: not a commit in this repository (fetch it first, e.g. origin/main)")
+    return p.stdout.strip()
+
+
+def preexisting_tree_hits(sc: Scanner, root: pathlib.Path, base: str, tree: list[dict]) -> list[dict]:
+    """The tree hits already at the baseline: the file is byte-identical at `base`, or the same file at `base`
+    has a hit with the same pattern and excerpt (lines may have moved); a hit about the path itself (an internal
+    file, the patterns file) is pre-existing when the path is tracked at `base`. A hit's path is redacted, so
+    a hit in a file whose own path holds a private name is never found at `base`: it stays new."""
+    old: list[dict] = []
+    seen: dict[str, tuple[str | None, set]] = {}
+    for h in tree:
+        rel = h["path"]
+        if rel not in seen:
+            at_base = core.git(root, "rev-parse", "--verify", "--quiet", f"{base}:./{rel}").stdout.strip() or None
+            here = core.git(root, "hash-object", "--", rel).stdout.strip() if (root / rel).is_file() else None
+            found: set = set()
+            if at_base and at_base != here:
+                text, _binary = decode_blob(core.git_show_bytes(root, rel, base) or b"")
+                found = {(p.label, ex) for _n, p, ex in sc.scan_text(text, rel)}
+            # "same" needs a blob at the baseline: a path at neither side (a redacted one) is never pre-existing
+            seen[rel] = ("same" if at_base is not None and at_base == here else at_base, found)
+        at_base, found = seen[rel]
+        if at_base == "same" or (at_base and (h["line"] is None or (h["pattern"], h["excerpt"]) in found)):
+            old.append(h)
+    return old
 
 
 BUILTINS_ONLY_NOTE = (f"  note: no project-specific patterns: built-ins only (no blocking line in {PATTERNS_FILE}); "
@@ -1457,10 +1515,18 @@ def report_lines(name: str, result: dict, quiet: bool = False) -> list[str]:
              + (f"; {PUBLIC_ALLOW_FILE}: {src['public_allow']} allow" if src.get("public_allow_file") else "")]
     if not n and result.get("builtins_only"):   # field report: the built-ins cannot know a project's own private terms
         lines.append(BUILTINS_ONLY_NOTE)
-    fail = blocking(result["hits"], result["strict"])
-    rest = [h for h in result["hits"] if not any(h is f for f in fail)]
+    base = result.get("baseline")
+    old = [h for h in result["hits"] if h.get("baseline") == "pre-existing"]
+    if base:
+        lines.append(f"  baseline {base['ref']} ({base['commit'][:12]}): {base['new_hits']} new hit(s), "
+                     f"{base['preexisting_hits']} pre-existing in the tree; history reachable from it not scanned")
+    fail = blocking([h for h in result["hits"] if h.get("baseline", "new") == "new"], result["strict"])
+    rest = [h for h in result["hits"] if not any(h is f for f in fail) and not any(h is o for o in old)]
     if not n:
         verdict = "ok: no private pattern found"
+    elif base and not fail:
+        verdict = (f"ok: no new blocking hit since {base['ref']} ({len(old)} pre-existing, "
+                   f"{len(rest)} new warning(s))")
     elif not fail:
         verdict = (f"ok: 0 blocking hit(s), {nw} warning(s) ({warn_families(result['hits'])}): review each; "
                    f"a `block: REGEX` line in {PATTERNS_FILE} or --strict makes them blocking")
@@ -1482,6 +1548,9 @@ def report_lines(name: str, result: dict, quiet: bool = False) -> list[str]:
               + ("" if d["complete"] else "; incomplete, see skipped") + ")"
               for d in result.get("decoded") or []]
     lines += [hit_line(h) for h in fail]           # blocking hits first, then the warn-only ones as a group
+    if old:
+        lines.append(f"  pre-existing hit(s) (already at {base['ref']}): {len(old)}; they do not block here")
+        lines += [hit_line(h) for h in old]
     if rest:
         lines.append(f"  warn-only hit(s): {len(rest)} ({warn_families(rest)}); they do not block")
         lines += [hit_line(h) for h in rest]
@@ -1538,15 +1607,28 @@ def identity_item(repo: pathlib.Path) -> tuple[str, str] | None:
 
 def cmd_public_safety(args) -> int:
     reg = core.load_registry(core.registry_path(args))
+    registered = core.repo_path(core.get_pkg(reg, args.name))
+    override = None
+    if getattr(args, "repo", None) is not None:     # LO field report: a second clone, no scratch registry
+        from . import gate as gate_mod
+        reg, override = gate_mod.repo_override(reg, args.name, args.repo)
+        if note := gate_mod.repo_override_note(override):
+            print(note, file=sys.stderr)
     pkg = core.get_pkg(reg, args.name)
     repo = core.repo_path(pkg)
     if not repo.is_dir():
         raise core.Fail(f"{args.name}: local_path does not exist: {repo}")
+    # the patterns file is untracked: a second clone usually has none, so the registered checkout's applies
+    patterns_root = repo if (repo / PATTERNS_FILE).is_file() or override is None else registered
+    if patterns_root != repo:
+        print(f"lean-pkg: public-safety: {args.repo} has no {PATTERNS_FILE}; using the registered checkout's",
+              file=sys.stderr)
     result = scan(pkg, repo, history=args.history, strict=args.strict,
                   whole_repo=not getattr(args, "package_only", False),
-                  gzip_limit=getattr(args, "gzip_limit", None))
+                  gzip_limit=getattr(args, "gzip_limit", None), patterns_root=patterns_root,
+                  baseline=getattr(args, "baseline", None))
     if getattr(args, "json_out", False):
-        core.print_json(dict(result, name=args.name))
+        core.print_json(dict(result, name=args.name, repo_override=override))
     else:
         print("\n".join(report_lines(args.name, result, quiet=getattr(args, "quiet", False))))
     return 0 if result["ok"] else 1
@@ -1568,6 +1650,14 @@ def add_parsers(sub, add_json) -> None:
                    help="decode gzip files and blobs (content starting 1f 8b) up to this many decoded bytes "
                         "each and scan the decoded content (K, M, G suffixes; default: $LEAN_PKG_GZIP_LIMIT, "
                         "else 512M; 0: no decoding, the compressed bytes are scanned as binary)")
+    s.add_argument("--repo", default=None, metavar="DIR",
+                   help="scan the checkout DIR instead of the registered local_path for this call (never saved; "
+                        "a git work tree with the package's repo as a remote); without a patterns file in DIR the "
+                        "registered checkout's applies")
+    s.add_argument("--baseline", default=None, metavar="REF",
+                   help="only new hits count: history reachable from REF (a branch, origin/main, a tag or a "
+                        "SHA) is not scanned, and a tree hit the same file at REF also has is pre-existing; "
+                        "exit 0 when no new hit blocks")
     s.add_argument("--quiet", action="store_true",
                    help="only the summary, patterns, warn-only count and verdict lines; no per-hit line "
                         "(--json is unchanged)")
