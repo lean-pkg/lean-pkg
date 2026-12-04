@@ -189,7 +189,7 @@ from .gate import (  # noqa: F401  re-exports, one release (#317)
     check_evidence_symlinks_at, check_lower_receipt_schema, check_path_deps_at, check_timestamp,
     check_toolchain_at, _CHUNK, ci_check_lines, claim_axioms_lines, claims_problems, claims_schema_at,
     claims_schema_line, cmd_gate, committed_mathlib, committed_mathlib_rev, comparator_check_lines,
-    COMPARATOR_CONFIG_RE, copy_comparator, dirty_guard, dirty_tracked, do_comparator, _do_comparator, do_gate,
+    COMPARATOR_CONFIG_RE, copy_comparator, dirty_guard, dirty_tracked, identity_guard, do_comparator, _do_comparator, do_gate,
     _do_gate, do_gate_check, _do_gate_check, do_gate_refresh, docs_admission, docs_admission_line,
     docs_only_descendant, escaping_symlinks, evidence_dest_problem, evidence_only_descendant, _file_sha256,
     formalization_derived_only, claims_sync_next, gate_next_command, gunzip_digest, gzip_deterministic, head_comparator_configs,
