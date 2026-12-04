@@ -354,8 +354,10 @@ pass it with `--rules FILE` (lean-pkg never fetches it). The checks:
   `source.invalid_utf8`, as Palomar names them);
 - `lean-toolchain` is `leanprover/lean4:vX.Y.Z[-rcN]` at or above v4.35.0-rc2
   (`toolchain.unsupported`); a Lake configuration and no Git submodules;
-- each comparator configuration (or the one `--config PATH` names: Palomar
-  verifies only the configuration a submission names) has the required keys
+- each comparator configuration (or the one `--config PATH` names, else the
+  one the record declares with `lean-pkg update NAME --palomar-config REL`:
+  Palomar verifies only the configuration a submission names; undeclared,
+  each configuration also gets its own verdict line) has the required keys
   and no other key than `challenge_module`, `solution_module`,
   `theorem_names`, `definition_names`, `permitted_axioms` and
   `enable_nanoda`, permits only the standard axioms, has its module sources

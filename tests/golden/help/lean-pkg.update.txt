@@ -3,17 +3,17 @@ usage: lean-pkg update [-h] [--automation AUTOMATION] [--notes TEXT] [--replace-
                        [--accept-docs-descendants | --no-accept-docs-descendants]
                        [--build-inputs GLOB,GLOB] [--write-binding-file] [--reaudit-after ISO8601]
                        [--owner-project OWNER_PROJECT] [--url URL] [--license-spdx SPDX]
-                       [--formalization-yaml REL] [--headline-config REL] [--paper-arxiv ID]
-                       [--paper-status {unpublished,preprint,published}]
+                       [--formalization-yaml REL] [--headline-config REL] [--palomar-config REL]
+                       [--paper-arxiv ID] [--paper-status {unpublished,preprint,published}]
                        [--source-paper-title TITLE] [--source-paper-author NAME]
                        [--source-paper-arxiv ID] [--source-paper-doi DOI] [--ai-tool TOOL]
                        [--ai-role ROLE] [--append-note TEXT] [--namespace-note TEXT]
                        [--namespace NS]
                        [--status {scratch,active,gate-pending,verified-private,public,upstreamed,archived}]
                        [--reason REASON] [--redetect] [--agent AGENT] [--force]
-                       [--path HOME-RELATIVE] [--withdraw-publication |
-                       --release-publication-hold] [--dry-run] [--json] [--commit] [--push]
-                       [--no-commit]
+                       [--path HOME-RELATIVE]
+                       [--withdraw-publication | --release-publication-hold] [--dry-run] [--json]
+                       [--commit] [--push] [--no-commit]
                        name
 
 positional arguments:
@@ -67,6 +67,9 @@ options:
                         repository-relative path of the headline comparator configuration (the
                         paper's main results, fed to formalization.yaml status.main_results); ''
                         clears it (then comparator.headline.json applies when tracked)
+  --palomar-config REL  repository-relative path of the comparator configuration submitted to
+                        Palomar: `palomar check` judges only it by default; '' clears it (then
+                        every configuration is judged, each with its own verdict)
   --paper-arxiv ID      arXiv id of the paper this package verifies (sets paper.arxiv; status
                         defaults to preprint)
   --paper-status {unpublished,preprint,published}

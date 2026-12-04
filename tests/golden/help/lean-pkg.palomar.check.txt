@@ -9,7 +9,8 @@ options:
   -h, --help     show this help message and exit
   --rev REV      the commit to judge (default: the gate-bound commit, else HEAD)
   --config PATH  judge only this comparator configuration (Palomar verifies the one a submission
-                 names); default: every configuration tracked at the commit
+                 names); default: the record's palomar_config (update --palomar-config), else
+                 every configuration tracked at the commit, each with its own verdict
   --rules FILE   a newer PalomarSubmission browser-preflight-policy.json (schema 1) downloaded by
                  hand; default: the rules pinned at PalomarSubmission d4e41c1d5b0d (read
                  2026-10-16)

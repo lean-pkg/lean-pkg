@@ -23,7 +23,7 @@ lean-pkg palomar check [--rev REV] [--config PATH] [--rules FILE] [--repo DIR] [
 |---|---|
 | `NAME` |   |
 | `--rev REV` | the commit to judge (default: the gate-bound commit, else HEAD) |
-| `--config PATH` | judge only this comparator configuration (Palomar verifies the one a submission names); default: every configuration tracked at the commit |
+| `--config PATH` | judge only this comparator configuration (Palomar verifies the one a submission names); default: the record's palomar_config (update --palomar-config), else every configuration tracked at the commit, each with its own verdict |
 | `--rules FILE` | a newer PalomarSubmission browser-preflight-policy.json (schema 1) downloaded by hand; default: the rules pinned at PalomarSubmission d4e41c1d5b0d (read 2026-10-16) |
 | `--repo DIR` | judge the checkout DIR instead of the registered local_path (never saved) |
 
@@ -41,7 +41,7 @@ A comparator configuration whose `challenge_module` or `solution_module` has a t
 
 Top-level keys of `--json`, as recorded in the golden contract (tests/golden/json-keys.json):
 
-- `palomar-check` (exit 1): `commit`, `commit_source`, `configs`, `counts`, `gaps`, `headline`, `lean_files`, `lean_toolchain`, `missing_module`, `name`, `not_checked`, `ok`, `project_path`, `ready`, `repo_override`, `rules`, `toolchain_advisories`
+- `palomar-check` (exit 1): `commit`, `commit_source`, `config_source`, `configs`, `counts`, `gaps`, `headline`, `lean_files`, `lean_toolchain`, `missing_module`, `name`, `not_checked`, `ok`, `per_config`, `project_path`, `ready`, `repo_override`, `rules`, `toolchain_advisories`
 
 ## Examples
 

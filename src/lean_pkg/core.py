@@ -250,6 +250,9 @@ PACKAGE_FIELDS = (
     ("headline_config", "optional", "repo-relative path of the headline comparator configuration (the paper's "
                                     "main results; formalization.yaml status.main_results lists its theorems); "
                                     "absent = comparator.headline.json when tracked (update --headline-config)"),
+    ("palomar_config", "optional", "repo-relative path of the comparator configuration submitted to Palomar; "
+                                   "`palomar check` judges only it by default; absent = every configuration, "
+                                   "each with its own verdict (update --palomar-config)"),
     ("publication_hold", "optional", "{reason, at, by}: the owner withdrew publication (update "
                                      "--withdraw-publication); promote refuses while it is set; only update "
                                      "--release-publication-hold lifts it"),
@@ -1603,7 +1606,8 @@ def lease_live_or_none(lease, now: dt.datetime) -> bool | None:
 # and `promote`, and `lease`/`workspace`/`agent` to `claim`/`release`.
 UPDATABLE = {"automation", "notes", "upstream_target", "reaudit_after",
              "owner_project", "repo", "license_spdx", "formalization_yaml", "paper", "namespace_notes",
-             "source_paper", "ai_assistance", "track", "docs_descendants", "build_inputs", "headline_config"}
+             "source_paper", "ai_assistance", "track", "docs_descendants", "build_inputs", "headline_config",
+             "palomar_config"}
 
 
 # --------------------------------------------------------------------------

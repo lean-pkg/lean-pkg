@@ -354,6 +354,10 @@ def build_parser():
                    help="repository-relative path of the headline comparator configuration (the paper's main "
                         "results, fed to formalization.yaml status.main_results); '' clears it (then "
                         "comparator.headline.json applies when tracked)")
+    s.add_argument("--palomar-config", dest="palomar_config", metavar="REL",
+                   help="repository-relative path of the comparator configuration submitted to Palomar: "
+                        "`palomar check` judges only it by default; '' clears it (then every configuration is "
+                        "judged, each with its own verdict)")
     s.add_argument("--paper-arxiv", dest="paper_arxiv", metavar="ID",
                    help="arXiv id of the paper this package verifies (sets paper.arxiv; status defaults to "
                         "preprint)")
