@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.30.4] - 2026-12-04
+
 ### Changed
 
 - `verify` cuts both receipts again at `HEAD` when `lean-pkg-signoff.json`
@@ -16,6 +18,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   (#466). The file is not a build input, so the old receipts still covered
   `HEAD`; but the page and rule R11 read its smoke marks at the receipts'
   commit too, so a dropped mark kept counting until a build input changed.
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.30.3] - 2026-12-04
 
