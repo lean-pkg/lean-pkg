@@ -1519,7 +1519,12 @@ one, so a mark committed after the receipt needs no new receipt: for claims
 it only takes credit away, and the one thing it grants, the coverage
 exemption, is shown on the page. The receipt's `signoff` copy holds only the
 definition sign-off, so the mark never changes what a receipt must match, and
-receipts recorded before it stay valid. A mark is a declaration, not a check:
+receipts recorded before it stay valid. Removing a mark is the other way: the
+receipt's commit still has it, so it counts until the receipts bind a commit
+without it. `lean-pkg verify NAME` does that: when `lean-pkg-signoff.json`
+differs from the gated commit, it cuts both receipts again at `HEAD` instead
+of saying `already verified` (the file is not a build input, so nothing else
+would). A mark is a declaration, not a check:
 nothing tests that the theorem is trivial, which is why the page names it.
 
 Format: an optional key of `lean-pkg-signoff/1`; no schema bump. A sidecar
