@@ -1,0 +1,21 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.30.3. Same keys as 0.30.3.yaml; the human page is docs/upgrades/0.31.0.md.
+# The name 0.31.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.31.0
+changes:
+  - pr: 466
+    id: verify-signoff-recut
+    kind: behavior
+    area: verify
+    summary: >-
+      verify cuts both receipts again at HEAD when lean-pkg-signoff.json differs from the gated commit and HEAD is
+      otherwise covered by its receipts. It said "already verified" before, since the file is not a build input; but
+      the page and R11 read its smoke marks at the receipts' commit as well as at HEAD, so a dropped mark kept
+      counting until a build input changed. --json carries signoff_changed, the gated commit.
+    action: >-
+      Nothing required. A package whose lean-pkg-signoff.json changed after its gate runs a full verify (a build and
+      the comparator) at its next `lean-pkg verify NAME`, where that command did nothing before.
+    breaking: false
+    changelog: Changed

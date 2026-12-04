@@ -9,6 +9,14 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Changed
+
+- `verify` cuts both receipts again at `HEAD` when `lean-pkg-signoff.json`
+  differs from the gated commit, instead of saying `already verified`
+  (#466). The file is not a build input, so the old receipts still covered
+  `HEAD`; but the page and rule R11 read its smoke marks at the receipts'
+  commit too, so a dropped mark kept counting until a build input changed.
+
 ## [0.30.3] - 2026-12-04
 
 ### Changed

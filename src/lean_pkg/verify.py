@@ -40,6 +40,12 @@ comparator configuration, a status the gate cannot reach (scratch, archived, ups
 A step that fails stops verify with that step's exit code; the steps before it stay done (their receipts are
 reused by the next verify at the same commit).
 
+HEAD at the gated commit, or a descendant its receipts still cover (evidence-only or docs-only), is `already
+verified`: nothing runs. Except when lean-pkg-signoff.json differs from the gated commit: it is not a build
+input, so HEAD stays covered, but the page and R11 read its smoke marks and reviewers at the receipts' commit
+as well as at HEAD, so dropping a smoke mark would never count. verify then says so and cuts both receipts
+again at HEAD, as for a new commit (`--json` carries `signoff_changed`, the gated commit).
+
 A package whose committed coverage.yaml declares an LTS stack (`stack: NAME`, proposal 0004) is checked against
 it first: lean-toolchain and the Mathlib commit of lake-manifest.json at HEAD, then, once the comparator
 receipt exists, its toolchain digests. verify prints `on stack NAME (supported until DATE)` or one warning per
@@ -63,6 +69,7 @@ import sys
 
 from . import cli, cli_parser, gate as gate_mod
 from . import core
+from .holes import SIDECAR as SIGNOFF_SIDECAR
 
 GATE_FROM = ("gate-pending", "active")              # a first gate
 REGATE_FROM = ("verified-private", "public")         # a re-gate on a new commit (public: evidence, status kept)
@@ -223,12 +230,19 @@ def plan(args) -> dict:
     gate = pkg.get("gate") or {}
     bound = gate_mod.recorded_json(repo, gate.get("receipt"))
     already = None   # the gated commit, when HEAD is it or an evidence-only descendant of it
+    signoff_changed = None   # the gated commit, when HEAD descends from it but lean-pkg-signoff.json differs
     if isinstance(bound, dict) and gate.get("comparator") and isinstance(bound.get("commit"), str):
         if bound["commit"] == head:
             already = head
         else:
             ok, _note, _docs = gate_mod.package_descendant(repo, bound["commit"], head, pkg, checker=bound.get("checker"))
             already = bound["commit"] if ok else None
+            # lean-pkg-signoff.json is not a build input, so a change to it alone keeps HEAD a descendant; but
+            # the page and R11 read its smoke marks and reviewers at the receipts' commit too (smoke_configs takes
+            # the union), so the change counts only once the receipts bind a commit that has it: cut them again
+            if already and core.git_show_bytes(repo, SIGNOFF_SIDECAR, already) != core.git_show_bytes(
+                    repo, SIGNOFF_SIDECAR, head):
+                signoff_changed, already = already, None
     if already:
         return {"reg": reg, "pkg": pkg, "status": status, "repo": repo, "head": head, "c12": c12,
                 "already": already, "work": None}
@@ -262,6 +276,7 @@ def plan(args) -> dict:
     comparator = repo / ".lean-receipts" / f"{c12}-comparator.json"
     return {"reg": reg, "pkg": pkg, "status": status, "repo": repo, "head": head, "c12": c12, "unit": unit,
             "work": work, "script": script, "already": already, "comparator": comparator,
+            "signoff_changed": signoff_changed,
             "no_mathlib": knowingly_no_mathlib(repo, head, script)}
 
 
@@ -380,6 +395,11 @@ def cmd_verify(args) -> int:
                     f"{p['pkg']['gate'].get('comparator')}; nothing to do")
         payload.update(ok=True, already=p["already"], status=p["status"])
         return _finish(args, payload, 0)
+    if p["signoff_changed"]:
+        payload["signoff_changed"] = p["signoff_changed"]
+        steps.say(f"verify: {SIGNOFF_SIDECAR} changed since the gated commit {p['signoff_changed'][:12]} (HEAD {c12} "
+                  f"is otherwise covered by its receipts); the page and R11 read it at the receipts' commit, so the "
+                  f"receipts are cut again at {c12}")
     # 0. the preflight: the schema refusals of claims.yaml, coverage.yaml and lean-pkg-controls.yaml at HEAD
     pre = preflight(steps, name, p["pkg"], repo, c12)
     if not pre["ok"]:
