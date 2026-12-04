@@ -9,6 +9,19 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Changed
+
+- `verify`'s preflight accepts a compared theorem that is the declaration
+  of an `internal` or `reusable` claim Lean generates (a structure field,
+  an `@[ext]` lemma) when the gate receipt committed at `HEAD` read it
+  from the built environment (its `claim_axioms`), as `coverage check
+  NAME`, `page --check` and `receipt check` have since 0.30.2 (#465). The
+  preflight runs before the build and read only the claims' files, so a
+  field report's 106 generated helper declarations stopped `verify`
+  unless their configuration was marked as a smoke check. The check's
+  line names the receipt it relied on; `coverage check --file` is
+  unchanged.
+
 ## [0.30.2] - 2026-12-02
 
 ### Changed
