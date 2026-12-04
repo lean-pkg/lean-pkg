@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import copy
 import datetime as dt
 import fnmatch
 import functools
@@ -962,11 +963,35 @@ def registry_not_found(path: pathlib.Path) -> str:
             + f"create one with `lean-pkg registry init`, or set {REGISTRY_ENV} / ~/.lean-pkg/registry)")
 
 
+class _NoAliasDumper(yaml.SafeDumper):
+    """The registry's dumper: a value referenced twice (records sharing one empty list, say) is written out in
+    full each time, never as a YAML anchor and alias. PyYAML numbers anchors in file order, so one anchor added in
+    an early record renumbered every later `&idNNN`/`*idNNN`: a one-record write rewrote tens of thousands of lines
+    (a field report: 33,168 changed lines for one claims sync)."""
+
+    def ignore_aliases(self, data) -> bool:
+        return True
+
+
+def _unshared(node, seen: set[int] | None = None):
+    """`node` with every list or dict that YAML aliases made one object (a registry written with anchors) replaced
+    by its own copy, so a change to one record's list cannot change another record's."""
+    seen = set() if seen is None else seen
+    if isinstance(node, (list, dict)):
+        if id(node) in seen:
+            node = copy.deepcopy(node)
+        seen.add(id(node))
+        items = node.items() if isinstance(node, dict) else enumerate(node)
+        for k, v in list(items):
+            node[k] = _unshared(v, seen)
+    return node
+
+
 def load_registry(path: pathlib.Path, *, check_version: bool = True) -> dict:
     if not path.is_file():
         raise Fail(registry_not_found(path))
     try:
-        data = yaml.safe_load(path.read_text())
+        data = _unshared(yaml.safe_load(path.read_text()))
     except yaml.YAMLError as e:
         raise Fail(f"registry is not valid YAML: {e}") from e
     if not isinstance(data, dict) or not isinstance(data.get("packages"), dict):
@@ -1039,7 +1064,8 @@ def save_registry(path: pathlib.Path, data: dict) -> None:
     refuses the save with nothing written, so a YAML change never lands without its event line."""
     path = pathlib.Path(path)
     target = path.resolve() if path.is_symlink() else path
-    text = yaml.safe_dump(data, sort_keys=False, default_flow_style=False, allow_unicode=True, width=120)
+    text = yaml.dump(data, Dumper=_NoAliasDumper, sort_keys=False, default_flow_style=False, allow_unicode=True,
+                     width=120)
     with registry_lock(target):
         check_event_logs_appendable(data)
         fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=target.name + ".", suffix=".tmp")

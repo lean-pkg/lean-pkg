@@ -19,3 +19,17 @@ changes:
       the next evidence commit: git -C CHECKOUT config user.email ID+LOGIN@users.noreply.github.com.
     breaking: false
     changelog: Added
+  - pr: 468
+    id: registry-dump-no-aliases
+    kind: behavior
+    area: registry
+    summary: >-
+      The registry is written without YAML anchors and aliases, and on reading each record gets its own copy of a
+      value records shared. Anchors were numbered in file order, so one new anchor renumbered every later anchor
+      and alias, and a one-record write changed tens of thousands of lines (33,168 for one claims sync). A write
+      now changes only the lines of the records it changes. The data read and written is the same.
+    action: >-
+      Nothing required. The first write of a registry that still carries anchors (written by lean-pkg 0.30.4 or
+      older) writes them out in full once, in that commit; a registry maintainer may make that a commit of its own.
+    breaking: false
+    changelog: Fixed
