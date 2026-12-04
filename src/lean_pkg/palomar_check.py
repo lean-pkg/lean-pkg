@@ -28,7 +28,10 @@ The rules and where they come from (Palomar's floor moves, so they are dated):
   cardinality), `toolchains.json` (the minimum), and README.md ("Required source layout", "Lean
   source requirements": the licence file names, the formalization.yaml minimum, the Challenge limits).
 - `--rules FILE` replaces the policy part with a newer `browser-preflight-policy.json` (schema 1)
-  downloaded by hand; lean-pkg never fetches it.
+  downloaded by hand; lean-pkg never fetches it. `--rules-commit SHA` (network: the GitHub API) takes the policy
+  and the toolchain minimum (`toolchains.json`) from one PalomarSubmission commit; the README-derived rules are
+  hand-coded from the pin, so README.md's two rule sections there are compared with the pin's and a WARN names
+  any that changed. The rules: line names the source of each part.
 - The `rules:` line gives the pinned rules' age (days since they were read) and a WARN past
   RULES_AGE_WARN_DAYS. `--rules-status` (network opt-in, the GitHub API only, no package needed) says which
   of the three files changed between the pin and PalomarSubmission's HEAD, and changes nothing.
@@ -188,8 +191,13 @@ def load_rules(path: str | None) -> tuple[dict, dict]:
         raise core.UsageError(f"--rules {path}: cannot read: {e.strerror or e}") from e
     except ValueError as e:
         raise core.UsageError(f"--rules {path}: not JSON: {e}") from e
+    return policy_from(data, f"--rules {path}"), {"kind": "file", "path": str(p), "retrieved": None, "commit": None}
+
+
+def policy_from(data, label: str) -> dict:
+    """The policy part of a browser-preflight-policy.json (schema 1), every key this check reads present."""
     if not isinstance(data, dict) or data.get("schema_version") != 1:
-        raise core.UsageError(f"--rules {path}: not a browser-preflight-policy.json with schema_version 1")
+        raise core.UsageError(f"{label}: not a browser-preflight-policy.json with schema_version 1")
     try:
         policy = {
             "schema_version": 1,
@@ -201,8 +209,87 @@ def load_rules(path: str | None) -> tuple[dict, dict]:
         }
         re.compile(policy["toolchain"]["pattern"])
     except (KeyError, TypeError, ValueError, re.error) as e:
-        raise core.UsageError(f"--rules {path}: missing or malformed key ({e})") from e
-    return policy, {"kind": "file", "path": str(p), "retrieved": None, "commit": None}
+        raise core.UsageError(f"{label}: missing or malformed key ({e})") from e
+    return policy
+
+
+# README.md sections the hand-coded rules above come from (CHALLENGE_MAX_*, LICENSE_FILE_RE, SOURCE_BASED, ...)
+README_RULE_SECTIONS = ("Required source layout", "Lean source requirements")
+
+
+def readme_section(text: str, title: str) -> str | None:
+    """The body of `## TITLE` up to the next `## ` heading, whitespace-normalised; None when absent."""
+    m = re.search(rf"(?m)^## {re.escape(title)}\s*$", text)
+    if not m:
+        return None
+    nxt = re.search(r"(?m)^## ", text[m.end():])
+    return " ".join(text[m.end():m.end() + nxt.start() if nxt else len(text)].split())
+
+
+def load_rules_commit(sha: str, fetch) -> tuple[dict, dict]:
+    """--rules-commit SHA (LO field report: --rules replaced only the policy, silently): the policy and the
+    toolchain minimum from browser-preflight-policy.json and toolchains.json at that PalomarSubmission commit;
+    the README-derived rules are hand-coded from the pin, so README.md's two rule sections at SHA are compared
+    with the pin's, and the source view says whether they match. Network: the GitHub API (ci_github.api_fetch)."""
+    import base64
+    from . import ci_github
+    if not re.fullmatch(r"[0-9a-f]{7,40}", sha):
+        raise core.UsageError(f"--rules-commit {sha!r}: a commit SHA (7 to 40 hex digits)")
+
+    def get(path: str):
+        try:
+            status, body = fetch(path)
+        except ci_github.FetchError as e:
+            raise core.Fail(f"--rules-commit: could not reach the GitHub API ({e})") from e
+        if status != 200:
+            raise core.Fail(f"--rules-commit: the GitHub API answered {status} for {path}")
+        try:
+            return json.loads(body)
+        except ValueError as e:
+            raise core.Fail(f"--rules-commit: the GitHub API's answer for {path} is not JSON") from e
+
+    def file_at(rel: str, ref: str) -> str:
+        meta = get(f"{RULES_API_REPO}/contents/{rel}?ref={ref}")
+        try:
+            return base64.b64decode(meta["content"]).decode("utf-8")
+        except (KeyError, TypeError, ValueError) as e:
+            raise core.Fail(f"--rules-commit: {rel} at {ref[:12]} could not be decoded") from e
+
+    head = get(f"{RULES_API_REPO}/commits/{sha}")
+    full = str((head or {}).get("sha") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", full):
+        raise core.Fail(f"--rules-commit {sha}: not a PalomarSubmission commit")
+    committed = str((((head.get("commit") or {}).get("committer") or {}).get("date")) or "")[:10] or None
+    label = f"browser-preflight-policy.json at {full[:12]}"
+    try:
+        policy = policy_from(json.loads(file_at("browser-preflight-policy.json", full)), label)
+        tc = json.loads(file_at("toolchains.json", full))
+    except ValueError as e:
+        raise core.Fail(f"--rules-commit: a rule file at {full[:12]} is not JSON ({e})") from e
+    minimum = str((tc or {}).get("minimum") or "") if isinstance(tc, dict) else ""
+    if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-rc\d+)?", minimum):
+        raise core.Fail(f"--rules-commit: toolchains.json at {full[:12]} names no minimum toolchain")
+    policy["toolchain"]["minimum"] = minimum
+    there, pinned = file_at("README.md", full), file_at("README.md", RULES_SOURCE["commit"])
+    changed = [t for t in README_RULE_SECTIONS if readme_section(there, t) != readme_section(pinned, t)]
+    return policy, {"kind": "commit", "commit": full, "committed": committed, "retrieved": None,
+                    "readme_pin": RULES_SOURCE["commit"], "readme_changed": changed}
+
+
+def rules_line(r: dict) -> str:
+    """The source of each rule part: the policy, the toolchain minimum, the README-derived rules."""
+    pin = RULES_SOURCE["commit"][:12]
+    if r.get("kind") == "commit":
+        readme = (f"README rules pinned at {pin}, " + ("their sections identical at " + r["commit"][:12]
+                  if not r["readme_changed"] else "sections changed at " + r["commit"][:12] + ": "
+                  + ", ".join(r["readme_changed"])))
+        return (f"policy and toolchains.json from PalomarSubmission@{r['commit'][:12]}"
+                + (f" (committed {r['committed']})" if r.get("committed") else "") + f"; {readme}")
+    if r.get("kind") == "file":
+        return f"policy from --rules {r.get('path')}; toolchains.json and README rules pinned at {pin}"
+    age = f", {r['age_days']} day(s) ago" if r.get("age_days") is not None else ""
+    return (f"policy, toolchains.json and README rules from PalomarSubmission@{pin} (committed "
+            f"{r['committed']}, read {r['retrieved']}{age})")
 
 
 # --------------------------------------------------------------------------
@@ -992,10 +1079,13 @@ def report_lines(name: str, rep: dict, commit_source: str) -> list[str]:
         lines += [f"        {p}" for p in g["paths"]]
         lines.append(f"        fix: {g['fix']}")
     r = rep["rules"]
-    age = f", {r['age_days']} day(s) ago" if r.get("age_days") is not None else ""
-    lines.append(f"rules: {'PalomarSubmission@' + r['commit'][:12] + ' (committed ' + r['committed'] + ', read ' + r['retrieved'] + age + ')' if r.get('kind') == 'pinned' else '--rules ' + str(r.get('path'))}; "
-                 f"toolchain minimum {r['toolchain_minimum']}; {rep['lean_files']} .lean file(s), "
+    lines.append(f"rules: {rules_line(r)}; toolchain minimum {r['toolchain_minimum']}; {rep['lean_files']} .lean file(s), "
                  f"{rep['missing_module']} without a module header")
+    if r.get("readme_changed"):
+        lines.append(f"WARN: README section(s) {', '.join(r['readme_changed'])} changed between the pin "
+                     f"{RULES_SOURCE['commit'][:12]} and {r['commit'][:12]}; the licence file names, the "
+                     f"formalization.yaml minimum and the Challenge limits checked here are still the pin's: read "
+                     f"the change")
     if r.get("stale"):
         lines.append(f"WARN: the pinned rules were read {r['age_days']} days ago (more than {RULES_AGE_WARN_DAYS}): "
                      f"`lean-pkg palomar check --rules-status` says whether they changed upstream")
@@ -1110,7 +1200,13 @@ def cmd_check(args) -> int:
         reg, override = gate_mod.repo_override(reg, args.name, args.repo)
         if note := gate_mod.repo_override_note(override):
             print(note, file=core.sys.stderr)
-    policy, source = load_rules(args.rules)
+    if getattr(args, "rules_commit", None):
+        if args.rules:
+            raise core.UsageError("--rules and --rules-commit are exclusive: --rules-commit takes the policy too")
+        from . import ci_github
+        policy, source = load_rules_commit(args.rules_commit, ci_github.api_fetch())
+    else:
+        policy, source = load_rules(args.rules)
     pkg = core.get_pkg(reg, args.name)
     repo = core.repo_path(pkg)
     if not repo.is_dir():
@@ -1143,6 +1239,10 @@ def add_parser(psub, add_json) -> None:
                    help="a newer PalomarSubmission browser-preflight-policy.json (schema 1) downloaded by hand; "
                         f"default: the rules pinned at PalomarSubmission {RULES_SOURCE['commit'][:12]} "
                         f"(read {RULES_SOURCE['retrieved']})")
+    p.add_argument("--rules-commit", dest="rules_commit", default=None, metavar="SHA",
+                   help="network (the GitHub API): the policy and the toolchain minimum from that PalomarSubmission "
+                        "commit; the README-derived rules stay pinned, and the rules: line says whether README's "
+                        "rule sections match there (a WARN when they differ); not with --rules")
     p.add_argument("--repo", default=None, metavar="DIR",
                    help="judge the checkout DIR instead of the registered local_path (never saved)")
     add_json(p)

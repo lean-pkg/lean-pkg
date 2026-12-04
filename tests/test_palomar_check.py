@@ -108,7 +108,8 @@ def test_human_output_verdict_first(lp, tmp_path, capsys):
     assert lp.main(["--registry", str(reg), "palomar", "check", "gamma"]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith("gamma: Palomar check at ") and ": READY" in out[0]
-    assert any(line.startswith("rules: PalomarSubmission@d4e41c1d5b0d") for line in out)
+    assert any(line.startswith("rules: policy, toolchains.json and README rules from PalomarSubmission@d4e41c1d5b0d")
+               for line in out)
 
 
 def test_one_of_n_headed_lists_exactly_the_files_missing_module(lp, tmp_path, capsys):

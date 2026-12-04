@@ -120,3 +120,18 @@ changes:
       Nothing required. When the rules: line warns, run lean-pkg palomar check --rules-status.
     breaking: false
     changelog: Added
+  - pr: 474
+    id: palomar-rules-commit
+    kind: command
+    area: palomar check
+    summary: >-
+      palomar check --rules-commit SHA (network: the GitHub API) takes the policy and the toolchain minimum from
+      browser-preflight-policy.json and toolchains.json at one PalomarSubmission commit; the README-derived rules
+      stay pinned, README.md's two rule sections at SHA are compared with the pin's, and a WARN names any that
+      changed. Not with --rules. The rules: line names the source of each part (policy, toolchains.json, README
+      rules) for the pinned rules, --rules FILE and --rules-commit alike.
+    action: >-
+      Nothing required. A script that matched the rules: line's old wording ("rules: PalomarSubmission@...") reads
+      "rules: policy, toolchains.json and README rules from PalomarSubmission@..." now.
+    breaking: false
+    changelog: Added
