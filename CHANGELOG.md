@@ -30,6 +30,15 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `--json`). A field report: a library gate configuration whose Challenge
   imports the package's reference modules by design drew 11 warnings asking
   to rewrite it, next to the real submission configuration.
+- `public-safety --baseline REF` counts only new hits (#471): history
+  reachable from REF is not scanned, a tree hit the same file at REF also
+  has is pre-existing, and the exit code counts the new hits only; JSON
+  `baseline` {ref, commit, new_hits, preexisting_hits} and a `baseline`
+  on each hit. `public-safety --repo DIR` scans another clone for one call,
+  with the registered checkout's untracked patterns file when DIR has none.
+  A field report: each push of a branch rescanned the whole history
+  (about 13 minutes) and the same 8 hits, already public on main, were
+  sorted out by hand; the second clone needed a scratch registry.
 
 ### Changed
 

@@ -496,6 +496,7 @@
   },
   "public-safety": {
     "keys": [
+      "baseline",
       "block_hits",
       "builtins_only",
       "decoded",
@@ -508,6 +509,7 @@
       "ok",
       "package_prefix",
       "patterns_source",
+      "repo_override",
       "scope",
       "skipped",
       "skipped_blocking",

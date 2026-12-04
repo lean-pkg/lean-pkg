@@ -1,5 +1,6 @@
 usage: lean-pkg public-safety [-h] [--history | --no-history] [--strict] [--package-only]
-                              [--gzip-limit BYTES] [--quiet] [--json]
+                              [--gzip-limit BYTES] [--repo DIR] [--baseline REF] [--quiet]
+                              [--json]
                               name
 
 positional arguments:
@@ -19,6 +20,12 @@ options:
                         decoded bytes each and scan the decoded content (K, M, G suffixes;
                         default: $LEAN_PKG_GZIP_LIMIT, else 512M; 0: no decoding, the compressed
                         bytes are scanned as binary)
+  --repo DIR            scan the checkout DIR instead of the registered local_path for this call
+                        (never saved; a git work tree with the package's repo as a remote);
+                        without a patterns file in DIR the registered checkout's applies
+  --baseline REF        only new hits count: history reachable from REF (a branch, origin/main, a
+                        tag or a SHA) is not scanned, and a tree hit the same file at REF also has
+                        is pre-existing; exit 0 when no new hit blocks
   --quiet               only the summary, patterns, warn-only count and verdict lines; no per-hit
                         line (--json is unchanged)
   --json                machine-readable JSON on stdout

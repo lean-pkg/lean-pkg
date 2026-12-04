@@ -14,7 +14,7 @@ read-only: scan the package's tree and git history for private patterns (exit 1 
 
 ```text
 lean-pkg public-safety [--history] [--strict] [--package-only] [--gzip-limit BYTES]
-                       [--quiet] [--json] NAME
+                       [--repo DIR] [--baseline REF] [--quiet] [--json] NAME
 ```
 
 ## Arguments and flags
@@ -26,6 +26,8 @@ lean-pkg public-safety [--history] [--strict] [--package-only] [--gzip-limit BYT
 | `--strict` | warn-only hits (latex-label, `warn:` lines) fail the scan too (exit 1) |
 | `--package-only` | scan only the package directory even when it is a subdirectory of its repository (default: the whole repository then, which is what promote publishes; the package directory alone is what `release --fresh-repo` exports) |
 | `--gzip-limit BYTES` | decode gzip files and blobs (content starting 1f 8b) up to this many decoded bytes each and scan the decoded content (K, M, G suffixes; default: $LEAN_PKG_GZIP_LIMIT, else 512M; 0: no decoding, the compressed bytes are scanned as binary) |
+| `--repo DIR` | scan the checkout DIR instead of the registered local_path for this call (never saved; a git work tree with the package's repo as a remote); without a patterns file in DIR the registered checkout's applies |
+| `--baseline REF` | only new hits count: history reachable from REF (a branch, origin/main, a tag or a SHA) is not scanned, and a tree hit the same file at REF also has is pre-existing; exit 0 when no new hit blocks |
 | `--quiet` | only the summary, patterns, warn-only count and verdict lines; no per-hit line (--json is unchanged) |
 
 ## Details
@@ -46,7 +48,7 @@ Exit 1 is also a negative answer here:
 
 Top-level keys of `--json`, as recorded in the golden contract (tests/golden/json-keys.json):
 
-- `public-safety` (exit 0): `block_hits`, `builtins_only`, `decoded`, `gzip_limit`, `history_hits`, `history_scanned`, `hits`, `latex_label_hits`, `name`, `ok`, `package_prefix`, `patterns_source`, `scope`, `skipped`, `skipped_blocking`, `strict`, `tree_hits`, `warn_hits`, `warnings`
+- `public-safety` (exit 0): `baseline`, `block_hits`, `builtins_only`, `decoded`, `gzip_limit`, `history_hits`, `history_scanned`, `hits`, `latex_label_hits`, `name`, `ok`, `package_prefix`, `patterns_source`, `repo_override`, `scope`, `skipped`, `skipped_blocking`, `strict`, `tree_hits`, `warn_hits`, `warnings`
 
 ## Examples
 
