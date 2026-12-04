@@ -3,7 +3,9 @@
 goes public, scan what would be published (the working tree git would ship) and, by default,
 everything the public flip exposes (every blob, commit message, author and committer identity,
 annotated tag and branch or tag name reachable from any ref, the approach of lean-pkg's own
-`make history`) for private patterns. When the package is a subdirectory of its git repository, the
+`make history`) for private patterns. Every path name, in the tree and every path a commit added, is
+checked against the private block patterns (the patterns file's block lines and the record's derived
+names; the built-in patterns stay on content): a receipt is named after its systemd unit, say. When the package is a subdirectory of its git repository, the
 scan covers the whole repository (`--package-only`: the package directory alone), because promotion
 makes the whole GitHub repository public. A symbolic link is scanned as its target string; UTF-8/16/32
 text with a byte-order mark (and BOM-less UTF-16) is decoded; long lines are scanned whole, in
@@ -701,6 +703,50 @@ def _hit(sc: Scanner, where: str, path: str, line, pat_label: str, kind: str, ex
     return h
 
 
+# A path name is published like the file's content (a receipt's name carries its unit name, say). It is checked
+# against the block lines of the patterns file and the patterns derived from the record: the private strings. The
+# built-in patterns stay on content: their directory rules (notes/, approvals/) are internal_path's job here.
+PATH_NAME_KINDS = ("file", "derived")
+
+
+def private_block_labels(sc: Scanner, text: str) -> list[str]:
+    """The labels of the private block patterns (PATH_NAME_KINDS, not path-scoped) that match `text`."""
+    return sorted({p.label for _n, p, _e in sc.scan_text(text) if p.kind in PATH_NAME_KINDS and p.severity == BLOCK})
+
+
+def path_name_hits(sc: Scanner, where: str, rel: str, commit: str | None = None) -> list[dict]:
+    """A hit per private block pattern that matches the path name `rel` itself (directories included)."""
+    return [_hit(sc, where, rel, None, p.label, "path-name", f"in the path name: {excerpt}", commit, p.severity)
+            for _n, p, excerpt in sc.scan_text(rel) if p.kind in PATH_NAME_KINDS and p.severity == BLOCK]
+
+
+def unit_name_warning(unit: str, repo: pathlib.Path, registry=None) -> str | None:
+    """`receipt systemd`: a warning when the unit name holds a private string (a lab machine's name, say): the
+    unit name is copied into the receipt's job_id, its file names and the unit properties, all published with
+    the package, while the host itself is recorded only as a hash label. Matched: the private block patterns of
+    the checkout's patterns file, those derived from its registry record when one is found (best effort), and
+    this machine's host and user names (receipt.local_identity). Never a refusal."""
+    pkg: dict = {"local_path": str(repo)}
+    try:
+        data = core.load_registry(core.registry_path(registry)) if registry is not None else None
+        for rec in ((data or {}).get("packages") or {}).values():
+            if isinstance(rec, dict) and core.repo_path(rec).resolve() == repo.resolve():
+                pkg = rec
+                break
+    except Exception:          # no registry here: the patterns file and the host name still apply
+        pass
+    labels = private_block_labels(Scanner(pkg, repo, None), unit)
+    from .receipt import local_identity          # this machine's host and user names, as the receipt scan blocks
+    for tok, family in local_identity().items():
+        if family not in labels and re.search(r"(?<![A-Za-z0-9])" + re.escape(tok) + r"(?![A-Za-z0-9])", unit, re.I):
+            labels.append(family)
+    if not labels:
+        return None
+    return (f"--unit {unit}: the unit name matches {', '.join(labels)}; it is copied into the receipt's job_id, "
+            f"its file names and the unit properties, which are published with the package (the host is recorded "
+            f"only as a hash label): name the unit after the package and its version instead")
+
+
 def _skip(sc: Scanner, skipped: list[dict], hits: list[dict], where: str, path: str, reason: str,
           commit: str | None = None, unscanned_bytes: int | None = None) -> None:
     """Record a file or blob not (fully) scanned. A binary one (or a gzip one whose decoded content is
@@ -1055,6 +1101,7 @@ def scan_tree(sc: Scanner, root: pathlib.Path, git_mode: bool = True,
     skipped = [] if skipped is None else skipped
     pf_tracked = False
     for rel in files:
+        hits += path_name_hits(sc, "tree", rel)
         if is_patterns_file(rel):
             if is_git and rel in tracked:
                 pf_tracked = True
@@ -1220,6 +1267,26 @@ def scan_history(sc: Scanner, root: pathlib.Path, skipped: list[dict] | None = N
                                      f"an allow line holds a private string ({label}); this file is published",
                                      _introducing_commit(root, sha)))
     scope = ["--", "."] if prefix else []
+    # path names: every path a commit added (renames as adds), each once, labelled by the oldest commit adding it;
+    # one still in the tree is a tree hit already
+    in_tree = set(core.git(root, "ls-files", "-z").stdout.split("\0"))
+    added: dict[str, str] = {}
+    commit = None
+    for line in core.git(root, "log", "--all", "--no-renames", "--diff-filter=A", "--name-only",
+                         "--format=%x00%H", *scope).stdout.splitlines():
+        if line.startswith("\0"):
+            commit = line[1:].strip()
+            continue
+        path = line.strip()
+        if prefix:
+            if not path.startswith(prefix):
+                continue
+            path = path[len(prefix):]
+        if path and commit:
+            added[path] = commit                    # git log lists newest first: the last one seen is the oldest
+    for path, sha in added.items():
+        if path not in in_tree:
+            hits += path_name_hits(sc, "history", path, sha)
     log = core.git(root, "log", "--all", "--format=%H%x00%B%x1e", *scope)
     for rec in log.stdout.split("\x1e"):
         sha, _, msg = rec.strip("\n").partition("\0")

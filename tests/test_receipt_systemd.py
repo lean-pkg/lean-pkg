@@ -1073,3 +1073,16 @@ def test_a_peak_under_the_threshold_or_no_cap_does_not_warn(lp, repo, tmp_path, 
     assert rs.memory_warning({"memory_peak": str(8 * g * 8 // 10), "memory_max": str(8 * g)}) is None   # exactly 80%
     assert rs.memory_warning({"memory_peak": str(7 * g), "memory_max": "infinity"}) is None
     assert rs.memory_warning({"memory_peak": None, "memory_max": str(8 * g)}) is None
+
+
+def test_a_unit_named_after_a_private_name_warns(lp, repo, tmp_path, capsys):
+    """The unit name is copied into the receipt's job_id and file names: a name in the package's private patterns,
+    or this machine's (idhost, pinned above), is warned about before anything is written. Never a refusal."""
+    (repo / ".lean-pkg-private-patterns").write_text("block: (?i)nodeheron\n")
+    run(lp, repo, Unit(tmp_path), "--unit", "lp-verify-nodeheron")
+    assert "warning: --unit lp-verify-nodeheron.service: the unit name matches .lean-pkg-private-patterns:1" \
+        in capsys.readouterr().err
+    run(lp, repo, Unit(tmp_path), "--unit", "lp-verify-idhost")
+    assert "the unit name matches local host name" in capsys.readouterr().err
+    run(lp, repo, Unit(tmp_path))
+    assert "the unit name matches" not in capsys.readouterr().err

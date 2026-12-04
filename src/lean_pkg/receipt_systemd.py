@@ -766,6 +766,10 @@ def cmd_receipt_systemd(args) -> int:
     if args.properties_file is not None and not pathlib.Path(args.properties_file).expanduser().is_file():
         raise core.UsageError(f"--properties-file {args.properties_file}: no such file")
     extra = rc.common_usage(args)
+    from . import public_safety as ps
+    named = ps.unit_name_warning(unit, repo, args)
+    if named:
+        print(f"lean-pkg: warning: {named}", file=sys.stderr)
 
     refusals: list[str] = []
     checks: list[str] = []
