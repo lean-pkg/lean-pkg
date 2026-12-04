@@ -22,6 +22,14 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `block:` line of the package's private patterns, a name derived from its
   registry record, or this machine's host or user name): the unit name is
   copied into the receipt's job_id, file names and unit properties (#469).
+- A package can declare the comparator configuration it submits to Palomar
+  (`lean-pkg update NAME --palomar-config REL`, registry `palomar_config`;
+  `''` clears it): `palomar check` then judges only that configuration by
+  default (#470). Without the declaration it judges every configuration, as
+  before, and now prints one verdict per configuration (`per_config` in
+  `--json`). A field report: a library gate configuration whose Challenge
+  imports the package's reference modules by design drew 11 warnings asking
+  to rewrite it, next to the real submission configuration.
 
 ### Changed
 

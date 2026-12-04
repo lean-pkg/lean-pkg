@@ -250,6 +250,7 @@ stored in the registry, so `--fields lease.expires_at` reads a lease's expiry di
 | `docs_descendants` | optional | true: a receipt bound to commit C is also accepted at a descendant of C where no build input under the package directory changed (docs-only rule, docs/receipts.md), unless lean-pkg-binding.yaml committed at C decides; false vetoes the file's opt-in; absent = false (update --accept-docs-descendants) |
 | `build_inputs` | optional | [glob]: extra package-relative paths the docs-only rule treats as build inputs, added to those of lean-pkg-binding.yaml at C (fnmatch; a glob without / also matches a basename) (update --build-inputs) |
 | `headline_config` | optional | repo-relative path of the headline comparator configuration (the paper's main results; formalization.yaml status.main_results lists its theorems); absent = comparator.headline.json when tracked (update --headline-config) |
+| `palomar_config` | optional | repo-relative path of the comparator configuration submitted to Palomar; `palomar check` judges only it by default; absent = every configuration, each with its own verdict (update --palomar-config) |
 | `publication_hold` | optional | {reason, at, by}: the owner withdrew publication (update --withdraw-publication); promote refuses while it is set; only update --release-publication-hold lifts it |
 
 ## Promotion checklist lines

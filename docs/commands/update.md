@@ -19,7 +19,8 @@ lean-pkg update [--automation AUTOMATION] [--notes TEXT] [--replace-notes]
                 [--no-accept-docs-descendants] [--build-inputs GLOB,GLOB]
                 [--write-binding-file] [--reaudit-after ISO8601]
                 [--owner-project OWNER_PROJECT] [--url URL] [--license-spdx SPDX]
-                [--formalization-yaml REL] [--headline-config REL] [--paper-arxiv ID]
+                [--formalization-yaml REL] [--headline-config REL]
+                [--palomar-config REL] [--paper-arxiv ID]
                 [--paper-status {unpublished,preprint,published}]
                 [--source-paper-title TITLE] [--source-paper-author NAME]
                 [--source-paper-arxiv ID] [--source-paper-doi DOI] [--ai-tool TOOL]
@@ -53,6 +54,7 @@ lean-pkg update [--automation AUTOMATION] [--notes TEXT] [--replace-notes]
 | `--license-spdx SPDX` | the package's license as an SPDX id or expression, e.g. 'MIT OR Apache-2.0' (what the index and Reservoir expect) |
 | `--formalization-yaml REL` | repository-relative path of the package's formalization.yaml |
 | `--headline-config REL` | repository-relative path of the headline comparator configuration (the paper's main results, fed to formalization.yaml status.main_results); '' clears it (then comparator.headline.json applies when tracked) |
+| `--palomar-config REL` | repository-relative path of the comparator configuration submitted to Palomar: `palomar check` judges only it by default; '' clears it (then every configuration is judged, each with its own verdict) |
 | `--paper-arxiv ID` | arXiv id of the paper this package verifies (sets paper.arxiv; status defaults to preprint) |
 | `--paper-status {unpublished,preprint,published}` | the verified paper's status; promote refuses while unpublished without an arXiv id. Choices: `unpublished`, `preprint`, `published`. |
 | `--source-paper-title TITLE` | title of the formalized paper (source_paper.title; rendered into formalization.yaml acknowledgements, #22.6) |

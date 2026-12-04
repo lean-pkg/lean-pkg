@@ -10,6 +10,11 @@ revision lake-manifest.json pins at the commit.
 
 The commit: `--rev REV`; else the commit the recorded gate receipt binds; else HEAD.
 
+The configuration: `--config PATH`; else the record's `palomar_config` (`lean-pkg update NAME
+--palomar-config REL`), the one the package submits, judged alone; else every comparator configuration
+tracked at the commit. Then the verdict needs them all, as before, and each also gets its own verdict line
+(`per_config` in --json), so a library gate configuration is not mistaken for the submission.
+
 Severity: `error` needs a change to the repository content, so a new commit (and a re-gate); `warn`
 is a submission-time step (make the repository public, push the commit) or advice. Exit 0 when there
 is no error (ready), 1 when there is one, 2 on a usage error.
@@ -335,23 +340,26 @@ def layout_gaps(tree: Tree) -> list[dict]:
     return gaps
 
 
-def comparator_gaps(tree: Tree, policy: dict, only: str | None) -> tuple[list[dict], list[str]]:
+def comparator_gaps(tree: Tree, policy: dict, only: str | None, how: str = "--config"
+                    ) -> tuple[list[dict], list[str], dict[str, list[dict]]]:
+    """(gaps, configs judged, {config: its own gaps}). `only`: the one configuration to judge, named by `how`
+    (--config, or the record's palomar_config); None: every comparator configuration tracked at the commit."""
     configs = gate_mod.head_comparator_configs(tree.repo, tree.commit)
     if only is not None:
         if only not in configs:
             return [_gap("comparator.path_missing", "error",
-                         f"--config {only} is not a comparator configuration tracked at {tree.commit[:12]} "
+                         f"{how} {only} is not a comparator configuration tracked at {tree.commit[:12]} "
                          f"(tracked: {', '.join(configs) or 'none'})",
-                         "commit it, or name a tracked one", [only])], configs
+                         "commit it, or name a tracked one" + (
+                             " (`lean-pkg update NAME --palomar-config REL`; '' clears it)"
+                             if how == "palomar_config" else ""), [only])], configs, {}
         configs = [only]
     if not configs:
         return [_gap("comparator.path_missing", "error", "no comparator configuration tracked "
                      "(comparator*.json or comparator/config*.json)",
-                     "write one (`lean-pkg comparator config --from-claims NAME`), commit, run comparator-receipt")], []
-    gaps: list[dict] = []
-    for rel in configs:
-        gaps += config_gaps(tree, policy, rel)
-    return gaps, configs
+                     "write one (`lean-pkg comparator config --from-claims NAME`), commit, run comparator-receipt")], [], {}
+    per = {rel: config_gaps(tree, policy, rel) for rel in configs}
+    return [g for rel in configs for g in per[rel]], configs, per
 
 
 def config_gaps(tree: Tree, policy: dict, rel: str) -> list[dict]:
@@ -853,16 +861,30 @@ def check(pkg: dict, repo: pathlib.Path, commit: str, policy: dict, source: dict
     gaps, facts = source_gaps(tree, policy, pkg["name"])
     tc_gaps, tc = toolchain_gaps(tree, policy)
     gaps += tc_gaps + layout_gaps(tree)
-    cg, configs = comparator_gaps(tree, policy, config)
+    # which configuration is the submission: --config, else the record's palomar_config, else every one (each
+    # with its own verdict; the overall verdict still needs them all, as before)
+    declared = pkg.get("palomar_config") or None
+    only, how = (config, "--config") if config is not None else (declared, "palomar_config")
+    cg, configs, per = comparator_gaps(tree, policy, only, how)
+    config_source = how if only is not None else "every configuration"
     hg, headline = headline_gaps(pkg, tree, policy, configs)
     fg, doc = formalization_gaps(pkg, tree, policy)
     gaps += cg + hg + fg + license_gaps(pkg, tree, doc) + repository_gaps(pkg, tree)
     errors = sum(g["severity"] == "error" for g in gaps)
+    per_config = []
+    if only is None and len(configs) > 1:      # LO field report: a library gate configuration judged as a submission
+        own = {id(g) for rel in configs for g in per[rel]}
+        shared = [g for g in gaps if id(g) not in own]
+        for rel in configs:
+            e = sum(g["severity"] == "error" for g in shared + per[rel])
+            per_config.append({"config": rel, "ready": e == 0, "error": e,
+                               "warn": len(shared) + len(per[rel]) - e})
     # #237: a warning, never a gap (Palomar's rules have no such list); an unreadable list matches nothing
     from . import toolchain_advisories
     advisories, _problem = toolchain_advisories.lookup(tc)
     return {"ready": errors == 0, "commit": commit, "project_path": tree.prefix.rstrip("/") or ".",
             "lean_toolchain": tc, "toolchain_advisories": advisories, "configs": configs, "headline": headline,
+            "config_source": config_source, "per_config": per_config,
             **facts,
             "counts": {"error": errors, "warn": len(gaps) - errors}, "gaps": gaps,
             "rules": {**source, "toolchain_minimum": policy["toolchain"]["minimum"]},
@@ -880,6 +902,15 @@ def verdict(name: str, rep: dict) -> str:
 def report_lines(name: str, rep: dict, commit_source: str) -> list[str]:
     src = {"gate": "the gate-bound commit", "head": "HEAD", "rev": "--rev"}[commit_source]
     lines = [verdict(name, rep) + f" [{src}]"]
+    for p in rep.get("per_config") or []:
+        lines.append(f"  config {p['config']}: " + (
+            "READY" + (f" ({p['warn']} warning(s))" if p["warn"] else "") if p["ready"]
+            else f"NOT READY ({p['error']} error, {p['warn']} warn)"))
+    if rep.get("per_config"):
+        lines.append(f"  (every comparator configuration is judged and the verdict needs them all: declare the one "
+                     f"you submit with `lean-pkg update {name} --palomar-config REL`, or pass --config REL)")
+    elif rep.get("config_source") == "palomar_config" and rep.get("configs"):
+        lines.append(f"  config {rep['configs'][0]}: the declared submission (palomar_config)")
     from .toolchain_advisories import warn_line
     lines += [f"  {warn_line(v)}" for v in rep.get("toolchain_advisories") or []]
     for g in rep["gaps"]:
@@ -1016,7 +1047,8 @@ def add_parser(psub, add_json) -> None:
                    help="the commit to judge (default: the gate-bound commit, else HEAD)")
     p.add_argument("--config", default=None, metavar="PATH",
                    help="judge only this comparator configuration (Palomar verifies the one a submission names); "
-                        "default: every configuration tracked at the commit")
+                        "default: the record's palomar_config (update --palomar-config), else every "
+                        "configuration tracked at the commit, each with its own verdict")
     p.add_argument("--rules", default=None, metavar="FILE",
                    help="a newer PalomarSubmission browser-preflight-policy.json (schema 1) downloaded by hand; "
                         f"default: the rules pinned at PalomarSubmission {RULES_SOURCE['commit'][:12]} "

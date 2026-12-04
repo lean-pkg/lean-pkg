@@ -436,6 +436,7 @@
     "keys": [
       "commit",
       "commit_source",
+      "config_source",
       "configs",
       "counts",
       "gaps",
@@ -446,6 +447,7 @@
       "name",
       "not_checked",
       "ok",
+      "per_config",
       "project_path",
       "ready",
       "repo_override",

@@ -596,10 +596,11 @@ def validate_registry(data) -> list[str]:
         if "docs_descendants" in pkg and not isinstance(pkg["docs_descendants"], bool):
             errors.append(f"{pfx}.docs_descendants: must be true or false")
         errors += build_inputs_errors(pkg.get("build_inputs"), pfx)
-        if pkg.get("headline_config") is not None:
-            from .headline import path_error
-            if err := path_error(pkg["headline_config"]):
-                errors.append(f"{pfx}.headline_config: {err}")
+        for key in ("headline_config", "palomar_config"):
+            if pkg.get(key) is not None:
+                from .headline import path_error
+                if err := path_error(pkg[key]):
+                    errors.append(f"{pfx}.{key}: {err}")
         errors += paper_errors(pkg.get("paper"), pfx)
         errors += namespace_notes_errors(pkg.get("namespace_notes"), pfx)
         errors += source_paper_errors(pkg.get("source_paper"), pfx)
