@@ -1,9 +1,9 @@
 # Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
-# requests merge after 0.30.3. Same keys as 0.30.3.yaml; the human page is docs/upgrades/0.31.0.md.
-# The name 0.31.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# requests merge after 0.30.3. Same keys as 0.30.3.yaml; the human page is docs/upgrades/0.30.4.md.
+# The name 0.30.4 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
 # renames both files to the version it cuts, which make release-version prints.
 schema: lean-pkg-upgrade-record/1
-version: 0.31.0
+version: 0.30.4
 changes:
   - pr: 466
     id: verify-signoff-recut
