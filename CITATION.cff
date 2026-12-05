@@ -225,6 +225,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24836492
     description: Version DOI for 0.30.4
+  - type: doi
+    value: 10.5281/zenodo.24851833
+    description: Version DOI for 0.31.0
 url: "https://lean-pkg.github.io/lean-pkg/"
 keywords:
   - Lean 4
