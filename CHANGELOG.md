@@ -46,6 +46,15 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   past 30 days (JSON `rules.age_days`, `rules.stale`). A field report: the
   rules were read 49 days before a run, and whether they had changed was
   checked by hand.
+- `palomar check --rules-commit SHA` (network: the GitHub API) takes the
+  policy (`browser-preflight-policy.json`) and the toolchain minimum
+  (`toolchains.json`) from one PalomarSubmission commit (#474). The
+  README-derived rules (licence file names, the formalization.yaml minimum,
+  the Challenge limits) stay pinned: README.md's two rule sections at that
+  commit are compared with the pin's, and a WARN names any that changed.
+  The `rules:` line now names the source of each part, for the pinned
+  rules and `--rules FILE` too. A field report: `--rules FILE` replaced
+  only the policy, and the line named only the file.
 
 ### Changed
 

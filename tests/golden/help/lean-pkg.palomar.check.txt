@@ -1,21 +1,26 @@
 usage: lean-pkg palomar check [-h] [--rules-status] [--rev REV] [--config PATH] [--rules FILE]
-                              [--repo DIR] [--json]
+                              [--rules-commit SHA] [--repo DIR] [--json]
                               [name]
 
 positional arguments:
   name
 
 options:
-  -h, --help      show this help message and exit
-  --rules-status  network (the GitHub API): which of the three pinned rule files changed between
-                  the pin and PalomarSubmission's HEAD; no package needed, nothing judged; exit 0
-                  unchanged, 1 changed
-  --rev REV       the commit to judge (default: the gate-bound commit, else HEAD)
-  --config PATH   judge only this comparator configuration (Palomar verifies the one a submission
-                  names); default: the record's palomar_config (update --palomar-config), else
-                  every configuration tracked at the commit, each with its own verdict
-  --rules FILE    a newer PalomarSubmission browser-preflight-policy.json (schema 1) downloaded by
-                  hand; default: the rules pinned at PalomarSubmission d4e41c1d5b0d (read
-                  2026-10-16)
-  --repo DIR      judge the checkout DIR instead of the registered local_path (never saved)
-  --json          machine-readable JSON on stdout
+  -h, --help          show this help message and exit
+  --rules-status      network (the GitHub API): which of the three pinned rule files changed
+                      between the pin and PalomarSubmission's HEAD; no package needed, nothing
+                      judged; exit 0 unchanged, 1 changed
+  --rev REV           the commit to judge (default: the gate-bound commit, else HEAD)
+  --config PATH       judge only this comparator configuration (Palomar verifies the one a
+                      submission names); default: the record's palomar_config (update --palomar-
+                      config), else every configuration tracked at the commit, each with its own
+                      verdict
+  --rules FILE        a newer PalomarSubmission browser-preflight-policy.json (schema 1)
+                      downloaded by hand; default: the rules pinned at PalomarSubmission
+                      d4e41c1d5b0d (read 2026-10-16)
+  --rules-commit SHA  network (the GitHub API): the policy and the toolchain minimum from that
+                      PalomarSubmission commit; the README-derived rules stay pinned, and the
+                      rules: line says whether README's rule sections match there (a WARN when
+                      they differ); not with --rules
+  --repo DIR          judge the checkout DIR instead of the registered local_path (never saved)
+  --json              machine-readable JSON on stdout
