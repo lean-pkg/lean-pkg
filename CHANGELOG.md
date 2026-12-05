@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-04
+
 ### Added
 
 - For a public package (status `public` or `upstreamed`, or visibility
@@ -85,6 +87,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   such theorems failed `receipt check` after `verify` passed. `verify`'s
   preflight line now counts the compared theorems that needed the receipt,
   not every generated declaration it confirmed (137 for 106).
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.30.4] - 2026-12-04
 
