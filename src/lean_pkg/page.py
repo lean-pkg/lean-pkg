@@ -895,15 +895,24 @@ def _conditional_text(ctx: dict, r: dict, by_id: dict) -> str | None:
     done = [(d, f"proved by `{_code(h['by']['proof'])}`; corollary `{_code(h['by']['corollary'])}`"
                 + (f", compared at `{at}`" if at else ""))
             for d, h in hyps.items() if h["state"] == "discharged"]
-    left = [(d, "; ".join(x for x in (_md(texts[d]) if texts.get(d) else "",
-                                        f"inherited from `{_code(h['via'])}`" if h.get("via") else "") if x))
-            for d, h in hyps.items() if h["state"] == "open"]
-    if not left:
+    def imported(h) -> bool:
+        return (h.get("source") or {}).get("kind") == "imported"
+
+    def why(d, h) -> str:
+        return "; ".join(x for x in (_md(texts[d]) if texts.get(d) else "",
+                                     f"imported from {_md(h['source']['cite'])}" if imported(h) else "",
+                                     f"inherited from `{_code(h['via'])}`" if h.get("via") else "") if x)
+    # hypothesis_sources: a published theorem the package takes as an input is named apart from an unproved step
+    left = [(d, why(d, h)) for d, h in hyps.items() if h["state"] == "open" and not imported(h)]
+    imp = [(d, why(d, h)) for d, h in hyps.items() if h["state"] == "open" and imported(h)]
+    if not left and not imp:
         return f"Verified (all assumptions discharged: {_refs(ctx, done)})."
     out = f"Verified under assumptions {_refs(ctx, [(d, '') for d in hyps])}."
     if done:
         out += f" Discharged: {_refs(ctx, done)}."
-    return out + f" Outstanding: {_refs(ctx, left)}."
+    if imp:
+        out += f" Imported (published results taken as inputs, not proved here): {_refs(ctx, imp)}."
+    return out + (f" Outstanding: {_refs(ctx, left)}." if left else "")
 
 
 def _result_block(ctx: dict, r: dict, by_id: dict, heading: str, statement: str | None,

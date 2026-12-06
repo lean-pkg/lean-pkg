@@ -250,6 +250,28 @@ Lean printed in the bound build. Nothing is stored; every call recomputes.
   claim may set `witness`, conditional or not (proposal 0011). For a claim
   that sets only `witness`, missing facts give `unchecked` with `why` (the
   reason, which the page shows) instead of `hypotheses-unchecked`.
+- `hypothesis_sources` (optional, since 0.32.0) marks a listed hypothesis
+  that is a published theorem the package takes as an input, not an
+  unproved step of the paper:
+
+  ```yaml
+  hypotheses: [Hyp.RoyenInput]
+  hypothesis_sources:
+    Hyp.RoyenInput: {kind: imported, cite: "Royen 2014; Latała and Matlak 2017"}
+  ```
+
+  Each key must be one of the claim's `hypotheses`, and each value exactly
+  `{kind, cite}`: `kind` is `imported` (the only kind) and `cite` names the
+  source. It proves nothing, so the claim stays `conditional` and the status
+  does not change. Each hypothesis row then carries `source: {kind, cite}`
+  (an inherited one takes it from the `via` claim), and the outputs name it:
+  - the ledger text ends the row with `[imported]` when every outstanding
+    hypothesis is imported, and adds `; imported: CITE` to that hypothesis
+    line;
+  - `claims list` shows `(conditional: imported)`;
+  - the page lists such hypotheses as "Imported (published results taken as
+    inputs, not proved here)", with "imported from CITE", apart from
+    "Outstanding".
 - `counts` gains `conditional`, `--json` gains `conditional_required` (the
   required claims that are conditional) and `outstanding_hypotheses`, and
   `ledger_digest` covers the new row keys, all only when some claim uses the

@@ -9,6 +9,17 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Added
+
+- Optional claims.yaml key `hypothesis_sources` (#479): `{HYPOTHESIS:
+  {kind: imported, cite: TEXT}}` marks a listed hypothesis as a published
+  theorem the package takes as an input, not an unproved step of the paper.
+  The claim stays conditional; the ledger text tags the row `[imported]`
+  and cites, `claims list` says `(conditional: imported)`, and the page
+  lists it as "Imported" with its citation, apart from "Outstanding". A
+  field report: a package taking Royen's Gaussian correlation inequality as
+  a hypothesis had to explain it in the claim summary.
+
 ## [0.31.0] - 2026-12-04
 
 ### Added

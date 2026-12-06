@@ -1,0 +1,23 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.31.0. Same keys as 0.31.0.yaml; the human page is docs/upgrades/0.32.0.md.
+# The name 0.32.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.32.0
+changes:
+  - pr: 479
+    id: hypothesis-sources-imported
+    kind: behavior
+    area: claims, claims ledger, page
+    summary: >-
+      Optional claims.yaml key hypothesis_sources: {HYPOTHESIS: {kind: imported, cite: TEXT}}, for a listed
+      hypothesis that is a published theorem the package takes as an input. The claim stays conditional; each
+      hypothesis row of the ledger gains source {kind, cite} (and the ledger digest covers it, only when
+      declared), the ledger text tags a row whose outstanding hypotheses are all imported [imported], claims list
+      shows (conditional: imported), and the page lists them as Imported with the citation, apart from
+      Outstanding.
+    action: >-
+      Nothing required. To mark an imported published result, add hypothesis_sources to the claim, commit,
+      claims sync.
+    breaking: false
+    changelog: Added
