@@ -8,7 +8,7 @@ changes:
   - pr: 476
     id: palomar-host-check
     kind: command
-    area: palomar
+    area: palomar host-check
     summary: >-
       New lean-pkg palomar host-check [--json]: read-only and offline, one ok/gap line each for what the execute
       stage of Palomar's verifier needs (bubblewrap at the pinned 0.12.0, user namespaces without the AppArmor

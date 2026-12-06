@@ -168,6 +168,8 @@ ARGV_TABLE: list[tuple[list[str], str, bool, bool, bool]] = [
     (["palomar", "check", "demo"], "palomar check", False, False, False),            # read-only, offline
     (["palomar", "check", "demo", "--rev", "HEAD", "--config", "c.json", "--rules", "p.json", "--repo", "d"],
      "palomar check", False, False, False),
+    (["palomar", "host-check"], "palomar host-check", False, False, False),               # read-only, offline
+    (["palomar", "host-check", "--json"], "palomar host-check", False, False, False),
     (["palomar", "port-modules", "demo"], "palomar port-modules", False, False, False),   # dry run by default
     (["palomar", "port-modules", "demo", "--dry-run"], "palomar port-modules", False, False, False),
     (["palomar", "port-modules", "demo", "--write"], "palomar port-modules", False, False, False),  # .lean files only
