@@ -9,6 +9,20 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Added
+
+- `lean-pkg palomar verify NAME --pipeline-commit SHA --authorization
+  LABEL [--rev REV] [--config PATH] [--repo DIR] [--out DIR] [--python PY]`
+  (#478), network opt-in: asks GitHub that the commit is on a branch of the
+  package's public repository, then runs Palomar's own intake
+  (`scripts/verify_submission.py prepare` at that PalomarSubmission commit,
+  in a Python 3.11 venv with its hash-pinned requirements, licensee from its
+  bundle) and reports the verdict of the report it writes, since `prepare`
+  exits 0 on every path. No default authorization label; nothing written to
+  the checkout or the registry; `execute` is not run. Field reports: the
+  intake was run by hand around five traps, and `palomar check`'s
+  `commit.not_pushed` reads local refs, which a private mirror satisfies.
+
 ## [0.31.0] - 2026-12-04
 
 ### Added

@@ -64,7 +64,7 @@ my-proof: Palomar check at 9f18d4268b03: NOT READY — 5 gap(s): 3 error, 2 warn
         fix: lean-pkg update my-proof --license-spdx ID
   ...
   WARN  commit.not_pushed: commit 9f18d4268b03 is in no remote-tracking branch (local refs; nothing fetched)
-        fix: push it; Palomar pins a commit of the public repository
+        fix: push it; Palomar pins a commit of the public repository (`lean-pkg palomar verify` asks GitHub itself, not local refs)
 rules: PalomarSubmission@d4e41c1d5b0d (committed 2026-10-05, read 2026-10-16); toolchain minimum v4.35.0-rc2; 3 .lean file(s), 0 without a module header
 ...
 my-proof: Palomar check at 9f18d4268b03: NOT READY — 5 gap(s): 3 error, 2 warn

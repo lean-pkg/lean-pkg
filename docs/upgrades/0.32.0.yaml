@@ -1,0 +1,24 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.31.0. Same keys as 0.31.0.yaml; the human page is docs/upgrades/0.32.0.md.
+# The name 0.32.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.32.0
+changes:
+  - pr: 478
+    id: palomar-verify
+    kind: command
+    area: palomar
+    summary: >-
+      New lean-pkg palomar verify NAME --pipeline-commit SHA --authorization LABEL (network opt-in): asks GitHub
+      (the compare API, default branch first) that the commit is on a branch of the package's public repository,
+      then runs Palomar's own intake, scripts/verify_submission.py prepare at that PalomarSubmission commit, in a
+      Python 3.11 venv with its hash-pinned requirements and licensee from its Ruby bundle (the bundler version
+      its Gemfile.lock names), and reports the verdict of the report: READY only for status pending, stage
+      prepared and no error. The clone, venv and bundle are cached per pipeline commit; the event and report go
+      under ~/.local/state/lean-pkg/palomar-verify/. palomar check's commit.not_pushed fix now points to it.
+    action: >-
+      Nothing required. Before registering a package in Palomar, run it with the authorization label you
+      declare.
+    breaking: false
+    changelog: Added
