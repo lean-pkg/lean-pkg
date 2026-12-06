@@ -27,7 +27,8 @@ def test_history_reachable_from_the_baseline_is_not_scanned_and_new_history_is(l
     capsys.readouterr()
     rc, p = payload(lp, capsys, reg, "--baseline", base)
     assert rc == 0 and p["ok"] is True and p["hits"] == []
-    assert p["baseline"] == {"ref": base, "commit": base, "new_hits": 0, "preexisting_hits": 0}
+    assert p["baseline"] == {"ref": base, "commit": base, "new_hits": 0, "preexisting_hits": 0,
+                             "unchanged_files": 3}                  # the baseline is HEAD: no tracked file is read
     (repo / "NOTES.txt").write_text(f"see {SECRET_PATH}\n")         # a new leak, then removed: history only
     _git(repo, "add", "NOTES.txt")
     _git(repo, "commit", "-q", "-m", "notes")
@@ -108,3 +109,29 @@ def test_a_path_name_hit_already_at_the_baseline_is_pre_existing(lp, tmp_path, c
     rc, p = payload(lp, capsys, reg, "--baseline", base)
     hist = [h for h in p["hits"] if h["kind"] == "path-name" and h["where"] == "history"]
     assert rc == 1 and len(hist) == 1                                  # the removed new path, in the history
+
+
+def test_a_file_unchanged_since_the_baseline_is_not_read_again(lp, tmp_path, capsys, monkeypatch):
+    """LO field report: with a baseline, the tree scan still decompressed every large receipt on each call. A file
+    byte-identical at the baseline is not read (its hits would be pre-existing); a changed file still is."""
+    from lean_pkg import public_safety as ps
+    repo = make_repo(tmp_path / "pkg-repo", extra_files={
+        ".lean-pkg-private-patterns": f"{SECRET_WORD}\n", "Old.lean": f"-- {SECRET_WORD}\n", "New.lean": "-- ok\n"})
+    _git(repo, "rm", "-q", "--cached", ".lean-pkg-private-patterns")
+    _git(repo, "commit", "-q", "-m", "untrack")
+    base = repo_head(repo)
+    (repo / "New.lean").write_text(f"-- {SECRET_WORD} new\n")
+    _git(repo, "commit", "-q", "-am", "a new private word")
+    reg = make_env(tmp_path, repo)
+    read: list[str] = []
+    real = ps._scan_file_or_blob
+    monkeypatch.setattr(ps, "_scan_file_or_blob", lambda sc, opener, size, where, rel, *a, **k:
+                        read.append(rel) or real(sc, opener, size, where, rel, *a, **k))
+    rc, p = payload(lp, capsys, reg, "--baseline", base, "--no-history")
+    assert rc == 1 and [h["path"] for h in p["hits"]] == ["New.lean"]        # only the changed file was read
+    assert "Old.lean" not in read and "New.lean" in read
+    assert p["baseline"]["unchanged_files"] >= 1
+    (repo / "Old.lean").write_text(f"-- {SECRET_WORD}\n-- edited, not committed\n")   # a dirty copy is read again
+    read.clear()
+    payload(lp, capsys, reg, "--baseline", base, "--no-history")
+    assert "Old.lean" in read
