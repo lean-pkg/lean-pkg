@@ -99,6 +99,37 @@ def declPairs (env : Environment) (thm : Name) (ty : Expr) : MetaM (List (String
   return [("v", "1"), ("theorem", str thm), ("binders", arr (hs.map (binderJson env))),
     ("data_binders", toString data)]
 
+/-- The `Prop` binders headed by a constant inside a type's conclusion: under an `∃`, or on either side of an
+`∧`, at any depth (the outer telescope's own binders are hyp-decl's). Each with its path, such as
+`exists>#1` (binder 1 of the telescope under the leading `∃`) or `and.2>exists>#0`. Not unfolded: an `∃` or
+`∧` hidden behind a definition is not entered. A named input stated there is an assumption of the claim that
+the outer telescope does not show (LO field report: `∃ C, ∀ t, NamedInput … → …`). -/
+partial def nested (path : String) (e : Expr) : MetaM (Array (String × Hyp)) :=
+  forallTelescope e fun xs body => do
+    let mut out := #[]
+    unless path.isEmpty do
+      for h : i in [0:xs.size] do
+        let d ← xs[i].fvarId!.getDecl
+        if ← isProp d.type then
+          let f := d.type.getAppFn
+          if f.isConst then
+            out := out.push (s!"{path}#{i}", { i, head := f.constName!, explicit := d.binderInfo.isExplicit })
+    match body.consumeMData.getAppFnArgs with
+    | (``Exists, #[_, p]) =>
+      out := out ++ (← lambdaTelescope p fun _ b => nested (path ++ "exists>") b)
+    | (``And, #[a, b]) =>
+      out := out ++ (← nested (path ++ "and.1>") a) ++ (← nested (path ++ "and.2>") b)
+    | _ => pure ()
+    return out
+
+/-- The `nested-hyp` / `nested-hyp-challenge` keys of a constant: its `nested` binders. -/
+def nestedPairs (env : Environment) (thm : Name) (ty : Expr) : MetaM (List (String × String)) := do
+  let hs ← nested "" ty
+  let js' := hs.map fun (p, h) =>
+    let k := (env.find? h.head).map kindOf |>.getD "missing"
+    obj [("path", js p), ("head", str h.head), ("kind", js k), ("module", js (moduleOf env h.head))]
+  return [("v", "1"), ("theorem", str thm), ("binders", arr js')]
+
 /-- `ty` without the outer binders at the positions `drop` selects, or none when a kept binder or the body
 mentions a dropped one. -/
 partial def dropAt (drop : Nat → Bool) : Nat → Expr → Option Expr
@@ -149,7 +180,9 @@ def runDecl (names : List String) : MetaM Unit := do
     let n := s.toName
     match env.find? n with
     | none => line "hyp-missing" [("v", "1"), ("theorem", js s)]
-    | some ci => line "hyp-decl" (← declPairs env n ci.type)
+    | some ci =>
+      line "hyp-decl" (← declPairs env n ci.type)
+      line "nested-hyp" (← nestedPairs env n ci.type)
 
 structure Config where
   path : String
@@ -176,6 +209,7 @@ def runChallenge (cfgs : Array Config) : MetaM Unit := do
           ("message", js s!"{n} (theorem_names of {c.path}) is not in the Challenge environment")]
       | some ci =>
         line "hyp-challenge" ((← declPairs env n ci.type) ++ [("config", js c.path)])
+        line "nested-hyp-challenge" ((← nestedPairs env n ci.type) ++ [("config", js c.path)])
         unless thms.contains n do thms := thms.push n
   -- the binders of every distinct Challenge theorem, and every hypothesis constant
   let mut info : Array (Name × ConstantInfo × Array Hyp) := #[]

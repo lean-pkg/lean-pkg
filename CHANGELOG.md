@@ -9,6 +9,18 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Changed
+
+- A named input stated after a leading `∃` or inside an `∧` of a claim's
+  conclusion is now seen (#477). The verify scripts' hypotheses probe
+  prints a `nested-hyp:` line after each `hyp-decl` (and
+  `nested-hyp-challenge:` after each `hyp-challenge`); a hypothesis listed
+  under `hypotheses` that heads such a binder is in the type, so the claim
+  is conditional, and `coverage check` warns about an unlisted one with its
+  path. A field report: `∃ C, ∀ t, NamedInput … → …` heads no outer
+  binder, so the input could not be listed and the claims ledger called the
+  claim verified. lean-pkg before 0.32.0 skips the new lines.
+
 ## [0.31.0] - 2026-12-04
 
 ### Added
