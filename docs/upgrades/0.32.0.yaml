@@ -1,0 +1,26 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.31.0. Same keys as 0.31.0.yaml; the human page is docs/upgrades/0.32.0.md.
+# The name 0.32.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.32.0
+changes:
+  - pr: 480
+    id: hypotheses-probe-heartbeats
+    kind: behavior
+    area: verify
+    summary: >-
+      The hypotheses probe of the verify scripts ran each part in one Lean context whose heartbeat count started
+      once, so the work on every theorem shared Lean's default budget (200000); a package with 83 Challenge
+      theorems ran out in the witness search after printing every hyp-challenge line; the run exited 1, so the job
+      recorded a Challenge hyp-error and hyp-done counted no Challenge theorem, and every claim using hypotheses,
+      discharges or witness was unchecked. Each step on one theorem (its binders, its witness type) now counts from its own
+      start. A witness search that runs out of its own budget prints hyp-skip with a reason starting "the witness
+      search ran out of heartbeats", read as unchecked (not witness-type-mismatch; lean-pkg 0.31.0 would read it
+      as a mismatch). LEAN_PKG_HYP_HEARTBEATS sets the budget, and the skip reason names it.
+    action: >-
+      Act before you gate, if a receipt's hyp-probe/1 section has a Challenge hyp-error (exit 1) and no Challenge facts:
+      regenerate the package's verify.sh (or use the current receipt slurm template) and re-gate. Nothing changes
+      for a section that completed.
+    breaking: false
+    changelog: Fixed

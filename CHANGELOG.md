@@ -9,6 +9,17 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Fixed
+
+- The hypotheses probe of the verify scripts gives each step on one theorem
+  its own heartbeat budget (#480). The whole Challenge run shared Lean's
+  default budget, so a package with 83 Challenge theorems ran out in the
+  witness search; the run exited 1, so the section held a Challenge
+  `hyp-error` and no Challenge facts. A witness search that runs
+  out of its own budget prints a `hyp-skip` and is unchecked;
+  `LEAN_PKG_HYP_HEARTBEATS` sets the budget. Regenerate `verify.sh` and
+  re-gate to use it.
+
 ## [0.31.0] - 2026-12-04
 
 ### Added
