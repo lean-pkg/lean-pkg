@@ -8,7 +8,7 @@ changes:
   - pr: 478
     id: palomar-verify
     kind: command
-    area: palomar
+    area: palomar verify
     summary: >-
       New lean-pkg palomar verify NAME --pipeline-commit SHA --authorization LABEL (network opt-in): asks GitHub
       (the compare API, default branch first) that the commit is on a branch of the package's public repository,
