@@ -5,6 +5,19 @@
 schema: lean-pkg-upgrade-record/1
 version: 0.32.0
 changes:
+  - pr: 475
+    id: public-safety-baseline-skips-unchanged
+    kind: behavior
+    area: public-safety
+    summary: >-
+      public-safety --baseline REF does not read the content of a tracked file whose blob equals its blob at REF
+      and whose working copy is clean: every hit in it would be pre-existing, so the verdict does not change, and
+      the scan costs only what changed since REF. Its path name is still checked. JSON baseline.unchanged_files
+      counts the files not read; a pre-existing hit inside such a file is no longer listed.
+    action: >-
+      Nothing required.
+    breaking: false
+    changelog: Fixed
   - pr: 480
     id: hypotheses-probe-heartbeats
     kind: behavior

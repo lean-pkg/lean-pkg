@@ -11,6 +11,12 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ### Fixed
 
+- `public-safety --baseline REF` no longer reads the content of a tracked
+  file that is byte-identical to its blob at REF (#475): every hit in it
+  would be pre-existing, so the verdict is unchanged. A field report: with
+  a baseline whose history walk covered 11 commits, the tree scan still
+  decompressed every large receipt and took over 10 minutes. JSON
+  `baseline.unchanged_files` counts the files not read.
 - The hypotheses probe of the verify scripts gives each step on one theorem
   its own heartbeat budget (#480). The whole Challenge run shared Lean's
   default budget, so a package with 83 Challenge theorems ran out in the
