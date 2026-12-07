@@ -175,6 +175,29 @@ def test_hypothesis_not_in_the_challenge_type_at_promote(lp, env, capsys):
     assert "hypothesis-not-in-type" not in codes(by_id(data)["main"])
 
 
+def test_a_challenge_binder_copied_under_another_name_is_not_in_type_and_says_why(lp, env, capsys):
+    # A Challenge restating the claim over a copy `BetaClaimDefs.Hyp.A`: nothing in the comparator or the probe
+    # checks that the copy is `Hyp.A`, so the hypothesis is still not in the type; the detail names the copy.
+    log = hyp_log(challenge={"BetaAudit.Demo.main": (binder(0, "BetaClaimDefs.Hyp.A"), binder(1, "Hyp.B")),
+                             "BetaAudit.Demo.main_of_b": (binder(0, "Hyp.B"),), "BetaAudit.Demo.proof_a": ()})
+    cond_gated(env, log=log)
+    rc, data = ledger(lp, env, capsys)
+    d = detail(by_id(data)["main"], "hypothesis-not-in-type")
+    assert "Hyp.A is not the head of a hypothesis binder of the Challenge theorem BetaAudit.Demo.main" in d
+    assert "BetaClaimDefs.Hyp.A ends in Hyp.A, but nothing checks that a copy under another name is Hyp.A" in d
+    assert "Private helpers and copied references" in d
+    assert data["package_status"] == "failed" and rc == 1
+
+
+def test_a_binder_sharing_only_a_suffix_component_gets_no_copy_hint(lp, env, capsys):
+    # `Hyp.A2` and `XHyp.A` do not end in `.Hyp.A`: the plain detail, no hint.
+    cond_gated(env, log=hyp_log(decls={"Demo.main": (binder(0, "XHyp.A"), binder(1, "Hyp.B")),
+                                       "Demo.main_of_b": (binder(0, "Hyp.B"),)}))
+    rc, data = ledger(lp, env, capsys, stage="gate")
+    d = detail(by_id(data)["main"], "hypothesis-not-in-type")
+    assert d.startswith("Hyp.A is not the head of a hypothesis binder of Demo.main") and "copy" not in d
+
+
 @pytest.mark.parametrize("kind", ["axiom", "opaque", "theorem"])
 def test_hypothesis_inadmissible(lp, env, capsys, kind):
     cond_gated(env, log=hyp_log(decls={"Demo.main": (binder(0, "Hyp.A", kind=kind), binder(1, "Hyp.B")),
