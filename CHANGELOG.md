@@ -17,6 +17,9 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   make a theorem print as something other than what the kernel checks. The
   comparator guide's "Do not weaken the statement" checklist gains an
   item 7.
+- `receipt check --json` lists every unlisted assumption in
+  `unlisted_assumptions[]` (#489; #486); the text output, which shows the
+  first and a count, now says so. Absent when there is none.
 
 ### Fixed
 

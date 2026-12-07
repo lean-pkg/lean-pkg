@@ -325,7 +325,9 @@ claim's `hypotheses` nor a `{hypothesis, text}` input of the row names. A head f
 other dependency, an inductive `Prop` or a structure, and the rows of a library coverage (each is
 its Lean statement) give no warning. Without a gate receipt, a readable sealed log or a complete
 `hyp-probe/1` section there is no warning, and the output is what it was. `receipt check` appends
-the first such warning to its `coverage` check, which still passes.
+the first such warning to its `coverage` check, which still passes, with a count of the others; its
+`--json` lists every one in `unlisted_assumptions[]` (absent when there is none). For the package
+author, `coverage check NAME --json` lists them all in `warnings[]` too.
 
 Commit the README and `coverage.yaml` after the gate, and the gate-bound
 commit is no longer `HEAD`. The package needs the docs-only opt-in so the
