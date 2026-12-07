@@ -38,6 +38,18 @@ claims:
   summary: An inductive head.
   file: Fx/Paper.lean
   status: internal
+- id: fx/nested-exists
+  decl: Paper.nestedExists
+  kind: theorem
+  summary: A named input after a leading exists.
+  file: Fx/Paper.lean
+  status: internal
+- id: fx/nested-and
+  decl: Paper.nestedAnd
+  kind: theorem
+  summary: A named input inside a conjunction.
+  file: Fx/Paper.lean
+  status: internal
 - id: fx/gone
   decl: Paper.gone
   kind: lemma

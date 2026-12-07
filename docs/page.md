@@ -317,7 +317,11 @@ beta: coverage: OK; 2 row(s): 1 same-assumptions, 0 inputs-supplied, 1 outside; 
   warning: rows[0] (Theorem 1, same-assumptions): claim beta/foo-le-bar (Demo.foo_le_bar) takes the assumption Hyp.A, a Prop def of the package (Demo.Statements), that neither the claim's hypotheses nor the row's inputs name (the gate receipt's sealed verify log): the claims ledger calls it verified without it. List it under hypotheses of beta/foo-le-bar and name it in the row's inputs (class inputs-supplied), or make it part of the statement (proposal 0003, open question 7)
 ```
 
-The warning reads only the `hyp-decl` lines of the `hyp-probe/1` section of the gate receipt's
+An assumption stated under an `∃` or inside an `∧` of the conclusion (a `nested-hyp` line, lean-pkg
+0.33.0 and later) is warned about the same way, with `nested in its statement (at PATH)` after its
+name.
+
+The warning reads only the `hyp-decl` and `nested-hyp` lines of the `hyp-probe/1` section of the gate receipt's
 sealed verify log (hash-checked against `report_sha256`), for each claim a `same-assumptions` or
 `inputs-supplied` row names. It names a binder of the claim's declaration whose head is a `Prop`
 `def` declared in a module of the package (its file committed at `HEAD`) and that neither the

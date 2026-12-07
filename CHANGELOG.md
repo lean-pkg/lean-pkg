@@ -9,6 +9,38 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Added
+
+- Optional claims.yaml key `hypothesis_sources` (#479): `{HYPOTHESIS:
+  {kind: imported, cite: TEXT}}` marks a listed hypothesis as a published
+  theorem the package takes as an input, not an unproved step of the paper.
+  The claim stays conditional; the ledger text tags the row `[imported]`
+  and cites, `claims list` says `(conditional: imported)`, and the page
+  lists it as "Imported" with its citation, apart from "Outstanding". A
+  field report: a package taking Royen's Gaussian correlation inequality as
+  a hypothesis had to explain it in the claim summary.
+
+### Changed
+
+- A named input stated after a leading `∃` or inside an `∧` of a claim's
+  conclusion is now seen (#477). The verify scripts' hypotheses probe
+  prints a `nested-hyp:` line after each `hyp-decl` (and
+  `nested-hyp-challenge:` after each `hyp-challenge`); a hypothesis listed
+  under `hypotheses` that heads such a binder is in the type, so the claim
+  is conditional, and `coverage check` warns about an unlisted one with its
+  path. A field report: `∃ C, ∀ t, NamedInput … → …` heads no outer
+  binder, so the input could not be listed and the claims ledger called the
+  claim verified. lean-pkg before 0.33.0 skips the new lines.
+
+### Fixed
+
+- lean-pkg's Lean scanner reads an interpolated string (`s!"…"`, `m!"…"`,
+  `f!"…"`) to its real end (#483; #481). A string literal inside a `{…}`
+  hole ended the outer string early, so a valid file could be refused by
+  `decl_spans` and `strip_comments` (the extraction ledger, the statements
+  module check) or have its later declarations missed by search. Each hole
+  is now read as a term; plain strings read as before.
+
 ## [0.32.0] - 2026-12-07
 
 ### Added
@@ -50,12 +82,6 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `verification.md` or `coverage.md` (#488; #485): a file without lean-pkg's
   `(site output)` note is refused before anything is written, and
   `page --check --site` reports it as `refused`, not `stale`.
-- lean-pkg's Lean scanner reads an interpolated string (`s!"…"`, `m!"…"`,
-  `f!"…"`) to its real end (#483; #481). A string literal inside a `{…}`
-  hole ended the outer string early, so a valid file could be refused by
-  `decl_spans` and `strip_comments` (the extraction ledger, the statements
-  module check) or have its later declarations missed by search. Each hole
-  is now read as a term; plain strings read as before.
 
 ### Documentation
 
