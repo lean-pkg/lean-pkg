@@ -140,11 +140,10 @@ def _mask_text(text: str) -> tuple[str, list[tuple[int, int, str]]]:
                 close = '"' + "#" * hashes
                 j = text.find(close, i + 2 + hashes)
                 j = n if j < 0 else j + len(close)
+            elif i and text[i - 1] == "!":
+                j = _interpolated_end(text, i, strict=False)
             else:
-                j = i + 1
-                while j < n and text[j] != '"':
-                    j += 2 if text[j] == "\\" else 1
-                j = min(n, j + 1)
+                j = _plain_end(text, i, strict=False)
             blank(i, j)
             i = j
             continue
@@ -392,9 +391,94 @@ class MapError(ValueError):
     cycle)."""
 
 
+def _interpolated_end(text: str, i: int, strict: bool) -> int:
+    """The end (one past the closing quote) of the interpolated string whose `"` is at `i`
+    (`s!"…"`, `m!"…"`, `f!"…"`: a `"` right after `!`). Its `{…}` holes are Lean terms and are read as
+    terms, so a string, character literal, comment or «» name inside a hole does not end the outer
+    string; `\\{` is an escaped brace in the text. Unclosed: ScanError when `strict`, else `len(text)`."""
+    n = len(text)
+
+    def fail(at: int, what: str) -> int:
+        if strict:
+            raise ScanError(f"line {text.count(chr(10), 0, at) + 1}: {what}")
+        return n
+
+    def hole(j: int) -> int:                    # j just after `{`; returns the index of the closing `}`
+        depth = 0
+        while j < n:
+            ch = text[j]
+            if ch == "}" and depth == 0:
+                return j
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            elif ch == "«":
+                k = text.find("»", j + 1)
+                if k < 0:
+                    return fail(j, "an unclosed « name")
+                j = k
+            elif text.startswith("/-", j):
+                d, k = 1, j + 2
+                while k < n and d:
+                    if text.startswith("/-", k):
+                        d, k = d + 1, k + 2
+                    elif text.startswith("-/", k):
+                        d, k = d - 1, k + 2
+                    else:
+                        k += 1
+                if d:
+                    return fail(j, "an unclosed /- comment")
+                j = k
+                continue
+            elif text.startswith("--", j):
+                k = text.find("\n", j)
+                j = n if k < 0 else k
+                continue
+            elif ch == '"':
+                j = (_interpolated_end(text, j, strict) if j and text[j - 1] == "!"
+                     else _plain_end(text, j, strict))
+                continue
+            elif ch == "'" and not (text[j - 1].isalnum() or text[j - 1] in "_'!?»"):
+                m = re.match(r"'(?:\\[^\n]+?|[^\\\n])'", text[j:j + 12])
+                if m:
+                    j += m.end()
+                    continue
+            j += 1
+        return fail(j, "an unclosed { in an interpolated string")
+
+    j = i + 1
+    while j < n and text[j] != '"':
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == "{":
+            k = hole(j + 1)
+            if k >= n:
+                return n
+            j = k + 1
+        else:
+            j += 1
+    if j >= n:
+        return fail(i, "an unclosed string literal")
+    return j + 1
+
+
+def _plain_end(text: str, i: int, strict: bool) -> int:
+    """The end of the plain string literal whose `"` is at `i` (escapes skipped)."""
+    n, j = len(text), i + 1
+    while j < n and text[j] != '"':
+        j += 2 if text[j] == "\\" else 1
+    if j >= n:
+        if strict:
+            raise ScanError(f"line {text.count(chr(10), 0, i) + 1}: an unclosed string literal")
+        return n
+    return j + 1
+
+
 def _lex(text: str) -> list[tuple[int, int, str]]:
     """[(start, end, kind)] of the non-code regions of a Lean file, kinds `comment` (`--` and `/- -/`,
-    nested), `doc` (`/-- -/`), `moddoc` (`/-! -/`), `string` and `char`. The same reading as `_mask`
+    nested), `doc` (`/-- -/`), `moddoc` (`/-! -/`), `string` and `char`. An interpolated string
+    (`s!"…{x}…"`) is one `string` region, its end found by reading its `{…}` holes as terms. The same reading as `_mask`
     (a «quoted» name is literal text, so `«a -- b»` holds no comment), but strict: an unclosed block
     comment, string literal or «» name raises ScanError instead of running to the end of the file."""
     out: list[tuple[int, int, str]] = []
@@ -442,13 +526,10 @@ def _lex(text: str) -> list[tuple[int, int, str]]:
                 if j < 0:
                     raise ScanError(f"line {text.count(chr(10), 0, i) + 1}: an unclosed raw string")
                 j += len(close)
+            elif i and text[i - 1] == "!":
+                j = _interpolated_end(text, i, strict=True)
             else:
-                j = i + 1
-                while j < n and text[j] != '"':
-                    j += 2 if text[j] == "\\" else 1
-                if j >= n:
-                    raise ScanError(f"line {text.count(chr(10), 0, i) + 1}: an unclosed string literal")
-                j += 1
+                j = _plain_end(text, i, strict=True)
             out.append((i, j, "string"))
             i = j
             continue

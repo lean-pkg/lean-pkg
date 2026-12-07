@@ -32,6 +32,15 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   binder, so the input could not be listed and the claims ledger called the
   claim verified. lean-pkg before 0.33.0 skips the new lines.
 
+### Fixed
+
+- lean-pkg's Lean scanner reads an interpolated string (`s!"…"`, `m!"…"`,
+  `f!"…"`) to its real end (#483; #481). A string literal inside a `{…}`
+  hole ended the outer string early, so a valid file could be refused by
+  `decl_spans` and `strip_comments` (the extraction ledger, the statements
+  module check) or have its later declarations missed by search. Each hole
+  is now read as a term; plain strings read as before.
+
 ## [0.32.0] - 2026-12-07
 
 ### Added
