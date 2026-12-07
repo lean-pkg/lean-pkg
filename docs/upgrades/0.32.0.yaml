@@ -37,3 +37,19 @@ changes:
       for a section that completed.
     breaking: false
     changelog: Fixed
+  - pr: 484
+    id: palomar-check-challenge-notation
+    kind: behavior
+    area: palomar check
+    summary: >-
+      palomar check warns, never refuses, when a Challenge defines notation (notation, notation3, infix, infixl,
+      infixr, prefix, postfix), syntax, a macro or macro_rules, an elab or elab_rules, or a delaborator or
+      unexpander (@[delab], @[app_delab], @[app_unexpander]) (#482): one warn gap, challenge.notation, lists each
+      with its line, since such a command can make a theorem print as something other than what the kernel checks.
+      Read on the Challenge text with comments, strings and character literals blanked. The comparator guide's
+      "Do not weaken the statement" checklist gains an item 7.
+    action: >-
+      Nothing: a warn gap never changes readiness or the exit code. If challenge.notation fires, state the Challenge
+      with Mathlib's own notation, or say in the submission what each command unfolds to.
+    breaking: false
+    changelog: Added

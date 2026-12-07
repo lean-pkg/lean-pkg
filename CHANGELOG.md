@@ -9,6 +9,15 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Added
+
+- `palomar check` warns when a Challenge defines notation, `syntax`, a
+  macro, an elaborator or a delaborator (#484; #482): one `warn` gap,
+  `challenge.notation`, lists each with its line, since such a command can
+  make a theorem print as something other than what the kernel checks. The
+  comparator guide's "Do not weaken the statement" checklist gains an
+  item 7.
+
 ### Fixed
 
 - `public-safety --baseline REF` no longer reads the content of a tracked
