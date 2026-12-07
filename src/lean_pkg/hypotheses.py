@@ -14,7 +14,8 @@ writes) run `hypotheses_run` (`job_sh()` below) after `claim_axioms_run`, append
     hyp-corollary: {...}          `sorry` warnings never reach sorry_count; only its status line enters the log.
     hyp-proof: {...}              Then every configured Challenge theorem, and positive facts only.
     hyp-witness: {...}
-    hyp-skip: {...}             the corollary search not run (more than 12 distinct hypothesis constants)
+    hyp-skip: {...}             the corollary search not run (more than 12 distinct hypothesis constants), or
+                                the witness search ran out of heartbeats (the reason starts with WITNESS_SKIP)
     hyp-error: {...}            a part that could not run (never a refusal: consumers read it as unchecked)
     hyp-done: {...}             the last line, written by the job with the counts
 
@@ -49,6 +50,7 @@ SCRIPT = pathlib.Path(__file__).with_name("scripts") / "HypProbe.lean"
 FORMAT = "hyp-probe/1"
 HEADER = f"== lean-pkg hypotheses ({FORMAT}) =="
 MAX_HYPS = 12               # HypProbe.MAX_HYPS: above it the corollary search prints hyp-skip
+WITNESS_SKIP = "the witness search ran out of heartbeats"   # HypProbe.WITNESS_SKIP: a hyp-skip reason's start
 DEFAULT_TIMEOUT = 1800.0
 SIDE_LOG = "hyp-challenge-build.log"
 # The claims.yaml keys that switch the Challenge part on (the job greps the same pattern).
@@ -247,7 +249,8 @@ def judge_structure(text: str, claims_bytes: bytes | None = None,
                              + ("; the claims that use hypotheses, discharges or witness will be unchecked"
                                 if keyed else "; claims.yaml uses no hypotheses, discharges or witness"))
             elif tag == "hyp-skip":
-                lines.append(f"· hypotheses: corollary search skipped for {obj['theorem']} ({obj['reason'][:200]})")
+                what = "witness" if obj["reason"].startswith(WITNESS_SKIP) else "corollary"
+                lines.append(f"· hypotheses: {what} search skipped for {obj['theorem']} ({obj['reason'][:200]})")
             elif tag == "hyp-challenge-build" and not obj["ok"]:
                 lines.append(f"· hypotheses: the Challenge module {obj['module']} did not build (its output is in "
                              f"the job's side log {SIDE_LOG}, outside the sealed log)")
@@ -265,7 +268,8 @@ def facts(text: str | None) -> dict:
     """The section of a sealed verify log as the facts the ledger reads: {ok, why} and, when ok, `decls`
     {theorem: hyp-decl object}, `missing` (decls not in the build), `challenge` {theorem: [hyp-challenge
     objects]}, `corollaries` {(corollary, of): [drops as a frozenset, ...]}, `proofs` {(proof, proves)},
-    `witnesses` {(witness, of)}, `skips` {theorem: reason}, `decl_error` and `challenge_error` (the first
+    `witnesses` {(witness, of)}, `skips` {theorem: reason} (corollary search not run), `witness_skips`
+    {theorem: reason} (witness search ran out of heartbeats), `decl_error` and `challenge_error` (the first
     hyp-error message of each part, else None), `builds_failed` [module] and `configs` (hyp-done's list: empty
     when the Challenge part did not run). Not ok (`why` says which): no log, no section, or a section the
     write-time check would refuse."""
@@ -279,7 +283,7 @@ def facts(text: str | None) -> dict:
         first = sec["problems"][0] if sec["problems"] else "no final `hyp-done:` line"
         return {"ok": False, "why": f"the {FORMAT} section of the sealed verify log is incomplete ({first})"}
     fx: dict = {"ok": True, "why": None, "decls": {}, "missing": set(), "challenge": {}, "corollaries": {},
-                "proofs": set(), "witnesses": set(), "skips": {}, "decl_error": None, "challenge_error": None,
+                "proofs": set(), "witnesses": set(), "skips": {}, "witness_skips": {}, "decl_error": None, "challenge_error": None,
                 "builds_failed": [], "configs": list(sec["done"]["configs"])}
     for tag, o in sec["records"]:
         if tag == "hyp-decl":
@@ -295,7 +299,8 @@ def facts(text: str | None) -> dict:
         elif tag == "hyp-witness":
             fx["witnesses"].add((o["witness"], o["of"]))
         elif tag == "hyp-skip":
-            fx["skips"].setdefault(o["theorem"], o["reason"])
+            key = "witness_skips" if o["reason"].startswith(WITNESS_SKIP) else "skips"
+            fx[key].setdefault(o["theorem"], o["reason"])
         elif tag == "hyp-error":
             fx[f"{o['phase']}_error"] = fx[f"{o['phase']}_error"] or o["message"]
         elif tag == "hyp-challenge-build" and not o["ok"]:
@@ -481,6 +486,9 @@ def evaluate(claims: list[dict], fx: dict, *, stage: str, bound: str | None, com
                 witness_state[cid] = "mismatch"
             elif (wn, n) in fx["witnesses"]:
                 witness_state[cid] = "checked"
+            elif n in fx["witness_skips"]:
+                witness_state[cid] = "unchecked"
+                s["unchecked"].append(f"the witness search for {n} was not completed ({fx['witness_skips'][n][:160]})")
             elif wn not in fx["challenge"] or n not in fx["challenge"]:
                 witness_state[cid] = "unchecked"
                 s["unchecked"].append(f"the Challenge theorem {wn if wn not in fx['challenge'] else n} is not in "

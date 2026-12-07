@@ -19,10 +19,17 @@ Copyright 2026 Le Chen. SPDX-License-Identifier: Apache-2.0
 --         hyp-corollary: {"corollary":T',"of":T,"drops":[H...],"binders":[i...]}
 --         hyp-proof: {"proof":P,"proves":H}
 --         hyp-witness: {"witness":W,"of":T}
---         hyp-skip: {"theorem":T,"reason":R}           (more than MAX_HYPS distinct hypothesis constants)
+--         hyp-skip: {"theorem":T,"reason":R}           (more than MAX_HYPS distinct hypothesis constants, or
+--                                                        the witness search ran out of its heartbeats: the
+--                                                        reason then starts with WITNESS_SKIP)
 --         hyp-error: {"phase":"challenge","message":M}  (a configured name that is not in the environment)
 -- The header line and the final `hyp-done` line are written by the job (hypotheses.job_sh), which counts
 -- these lines. A run that fails (exit code not 0) is replaced by one `hyp-error` line there.
+--
+-- Heartbeats: every step on one theorem (its binders, its witness type) gets its own budget, counted from the
+-- step's start, not from process start: the import, the pure subset search and earlier theorems do not use it
+-- up (a package with 83 Challenge theorems ran out of one shared default budget). The budget is Lean's default
+-- maxHeartbeats (200000), or LEAN_PKG_HYP_HEARTBEATS when set (same unit), and the skip reason names it.
 --
 -- Comparison (proposal 0003, open question 4): `Expr.eqv` (`==`: binder names and annotations ignored), plus
 -- equal binder annotations on the outer binders, plus the other theorem's universe parameters renamed
@@ -35,6 +42,17 @@ namespace HypProbe
 
 /-- Above this many distinct hypothesis constants the 2^m subset search is not run (`hyp-skip`). -/
 def MAX_HYPS : Nat := 12
+
+/-- How a `hyp-skip` reason for a witness search that ran out of heartbeats starts
+(lean_pkg.hypotheses.WITNESS_SKIP). -/
+def WITNESS_SKIP : String := "the witness search ran out of heartbeats"
+
+/-- The budget of one step, in maxHeartbeats units: LEAN_PKG_HYP_HEARTBEATS, else Lean's default. -/
+def budget : IO Nat := do
+  return ((← IO.getEnv "LEAN_PKG_HYP_HEARTBEATS").bind String.toNat?).getD maxHeartbeats.defValue
+
+/-- `x` with its own heartbeat budget, counted from now. -/
+def step (x : MetaM α) : MetaM α := withCurrHeartbeats x
 
 def kindOf : ConstantInfo → String
   | .axiomInfo _ => "axiom"
@@ -149,7 +167,7 @@ def runDecl (names : List String) : MetaM Unit := do
     let n := s.toName
     match env.find? n with
     | none => line "hyp-missing" [("v", "1"), ("theorem", js s)]
-    | some ci => line "hyp-decl" (← declPairs env n ci.type)
+    | some ci => line "hyp-decl" (← step (declPairs env n ci.type))
 
 structure Config where
   path : String
@@ -175,14 +193,14 @@ def runChallenge (cfgs : Array Config) : MetaM Unit := do
         line "hyp-error" [("phase", js "challenge"),
           ("message", js s!"{n} (theorem_names of {c.path}) is not in the Challenge environment")]
       | some ci =>
-        line "hyp-challenge" ((← declPairs env n ci.type) ++ [("config", js c.path)])
+        line "hyp-challenge" ((← step (declPairs env n ci.type)) ++ [("config", js c.path)])
         unless thms.contains n do thms := thms.push n
   -- the binders of every distinct Challenge theorem, and every hypothesis constant
   let mut info : Array (Name × ConstantInfo × Array Hyp) := #[]
   let mut heads : Array Name := #[]
   for n in thms do
     let ci := (env.find? n).get!
-    let (hs, _) ← binders ci.type
+    let (hs, _) ← step (binders ci.type)
     info := info.push (n, ci, hs)
     for h in hs do
       unless heads.contains h.head do heads := heads.push h.head
@@ -210,14 +228,22 @@ def runChallenge (cfgs : Array Config) : MetaM Unit := do
   -- hyp-witness: a theorem whose type is the expected witness type of a conditional theorem
   for (t, tci, hs) in info do
     if hs.isEmpty then continue
-    let some w ← (try witnessType tci.type catch _ => pure none) | continue
+    -- a heartbeat timeout is a runtime exception, which `try ... catch` does not catch
+    let r ← tryCatchRuntimeEx (step do return Except.ok (← try witnessType tci.type catch _ => pure none))
+      fun e => if e.isMaxHeartbeat then return Except.error () else throw e
+    if let .error () := r then
+      line "hyp-skip" [("theorem", str t), ("reason", js
+        s!"{WITNESS_SKIP} (maxHeartbeats {← budget}): its witness facts are not read")]
+      continue
+    let .ok (some w) := r | continue
     for (c, cci, _) in info do
       if c == t then continue
       if typeAt cci tci.levelParams == w then
         line "hyp-witness" [("witness", str c), ("of", str t)]
 
 def runMeta (env : Environment) (x : MetaM Unit) : IO Unit := do
-  let ctx : Core.Context := { fileName := "<hypprobe>", fileMap := default }
+  let ctx : Core.Context := { fileName := "<hypprobe>", fileMap := default,
+                              maxHeartbeats := (← budget) * 1000, initHeartbeats := ← IO.getNumHeartbeats }
   let _ ← (x.run' {}).toIO ctx { env := env }
 
 def importAll (mods : Array Name) : IO Environment := do
