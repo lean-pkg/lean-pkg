@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-07
+
 ### Added
 
 - Optional claims.yaml key `hypothesis_sources` (#479): `{HYPOTHESIS:
@@ -40,6 +42,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `decl_spans` and `strip_comments` (the extraction ledger, the statements
   module check) or have its later declarations missed by search. Each hole
   is now read as a term; plain strings read as before.
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.32.0] - 2026-12-07
 
