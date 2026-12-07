@@ -1,0 +1,25 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.32.0. Same keys as 0.32.0.yaml; the human page is docs/upgrades/0.33.0.md.
+# The name 0.33.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.33.0
+changes:
+  - pr: 477
+    id: hypotheses-nested-inputs
+    kind: format
+    area: verify, claims ledger, coverage
+    summary: >-
+      The hypotheses probe of the verify scripts prints a nested-hyp line after each hyp-decl (and
+      nested-hyp-challenge after each hyp-challenge): the Prop binders headed by a constant under an ∃ or on
+      either side of an ∧ of the conclusion, each with its path. A hypothesis listed under hypotheses that heads
+      such a binder, and no outer one, is in the type (the claim is conditional; the corollary rule cannot
+      discharge it), and coverage check's unlisted-assumption warning names an unlisted one with its path. The
+      new lines do not start with hyp-, so lean-pkg before 0.33.0 skips them; a log without them is judged as
+      before.
+    action: >-
+      Act before you gate, if a claim's statement has a named input after a leading ∃ or inside an ∧:
+      regenerate the package's verify.sh (or use the current receipt slurm template) and re-gate; then list the
+      input under the claim's hypotheses. Nothing changes for an older log.
+    breaking: false
+    changelog: Changed

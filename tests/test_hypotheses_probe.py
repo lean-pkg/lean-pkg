@@ -420,6 +420,20 @@ def test_real_witness_facts(section):
 
 
 @pytest.mark.timeout(1500)
+def test_real_each_step_has_its_own_heartbeat_budget(built, section, monkeypatch):
+    """Field report (83 Challenge theorems): one heartbeat budget for the whole Challenge run ran out in the
+    witness search after printing every hyp-challenge line; the run exited 1, so the job wrote a Challenge
+    hyp-error and hyp-done counted no Challenge theorem. Measured on this fixture: the
+    0.31.0 probe with a budget of 10 (maxHeartbeats units) dies at `whnf` after 36 of its 37 lines. Each step now
+    counts from its own start, so a budget of 5 gives the same section as Lean's default."""
+    d, _env = built
+    monkeypatch.setenv("LEAN_PKG_HYP_HEARTBEATS", "5")
+    small = hyp.probe(d, timeout=900)
+    assert hyp.judge_structure(small, (FIXTURE / "claims.yaml").read_bytes())[1] == []
+    assert small == section
+
+
+@pytest.mark.timeout(1500)
 def test_real_challenge_sorry_stays_out_of_the_sealed_log(built, tmp_path):
     """The job's block on the built fixture: the Challenge's sorry warnings go to the side log only, so the
     log's sorry count stays 0."""

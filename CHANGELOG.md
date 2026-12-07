@@ -19,7 +19,60 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   is conditional, and `coverage check` warns about an unlisted one with its
   path. A field report: `∃ C, ∀ t, NamedInput … → …` heads no outer
   binder, so the input could not be listed and the claims ledger called the
-  claim verified. lean-pkg before 0.32.0 skips the new lines.
+  claim verified. lean-pkg before 0.33.0 skips the new lines.
+
+## [0.32.0] - 2026-12-07
+
+### Added
+
+- `palomar check` warns when a Challenge defines notation, `syntax`, a
+  macro, an elaborator or a delaborator (#484; #482): one `warn` gap,
+  `challenge.notation`, lists each with its line, since such a command can
+  make a theorem print as something other than what the kernel checks. The
+  comparator guide's "Do not weaken the statement" checklist gains an
+  item 7.
+- `receipt check --json` lists every unlisted assumption in
+  `unlisted_assumptions[]` (#489; #486); the text output, which shows the
+  first and a count, now says so. Absent when there is none.
+
+### Changed
+
+- `claims ledger`: the `hypothesis-not-in-type` detail says why a
+  Challenge binder headed by a renamed copy (`<Prefix>.X`) does not count
+  as `X` and points to the comparator guide (#490; #487). The rule is
+  unchanged.
+
+### Fixed
+
+- `public-safety --baseline REF` no longer reads the content of a tracked
+  file that is byte-identical to its blob at REF (#475): every hit in it
+  would be pre-existing, so the verdict is unchanged. A field report: with
+  a baseline whose history walk covered 11 commits, the tree scan still
+  decompressed every large receipt and took over 10 minutes. JSON
+  `baseline.unchanged_files` counts the files not read.
+- The hypotheses probe of the verify scripts gives each step on one theorem
+  its own heartbeat budget (#480). The whole Challenge run shared Lean's
+  default budget, so a package with 83 Challenge theorems ran out in the
+  witness search; the run exited 1, so the section held a Challenge
+  `hyp-error` and no Challenge facts. A witness search that runs
+  out of its own budget prints a `hyp-skip` and is unchecked;
+  `LEAN_PKG_HYP_HEARTBEATS` sets the budget. Regenerate `verify.sh` and
+  re-gate to use it.
+- `page NAME --site DIR` no longer replaces a hand-maintained
+  `verification.md` or `coverage.md` (#488; #485): a file without lean-pkg's
+  `(site output)` note is refused before anything is written, and
+  `page --check --site` reports it as `refused`, not `stale`.
+
+### Documentation
+
+- Skills: `lean-paper-companion` gains a comparator-tier subsection (run
+  `claims ledger` with every gate; restate copied definitions from the
+  source), and `lean-fidelity-audit-taxonomy` a printed-statement-drift
+  trap (#491).
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
+
+Zenodo version DOI: [10.5281/zenodo.24942407](https://doi.org/10.5281/zenodo.24942407)
 
 ## [0.31.0] - 2026-12-04
 

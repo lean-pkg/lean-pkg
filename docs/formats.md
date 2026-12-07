@@ -317,19 +317,19 @@ by one `hyp-error` line, and the job goes on.
 | Line | Printed by | When | JSON keys |
 |---|---|---|---|
 | `hyp-decl:` | decl part | once per claim `decl` found in the built environment | `v` (1); `theorem` (the claim's `decl`); `binders`: every binder of `Prop` type whose head is a constant, explicit or not, each `{i, head, kind, module, explicit}` (its position in the telescope, counting every binder from 0; the head constant; the head's declaration kind: `def`, `inductive`, `axiom`, `opaque`, `theorem`, `quot`, `constructor` or `recursor`; the module that declares the head, `""` when none; and whether the binder is explicit); `data_binders` (the number of binders that are not `Prop`s) |
-| `nested-hyp:` | decl part (since 0.32.0) | right after each `hyp-decl` line | `v` (1); `theorem`; `binders`: every binder of `Prop` type whose head is a constant inside the conclusion, under an `∃` or on either side of an `∧`, at any depth (not unfolded), each `{path, head, kind, module}`: `path` names where, such as `exists>#1` (binder 1 of the telescope under the leading `∃`) or `and.2>exists>#0`; the other keys as in `hyp-decl`. `[]` when there is none |
+| `nested-hyp:` | decl part (since 0.33.0) | right after each `hyp-decl` line | `v` (1); `theorem`; `binders`: every binder of `Prop` type whose head is a constant inside the conclusion, under an `∃` or on either side of an `∧`, at any depth (not unfolded), each `{path, head, kind, module}`: `path` names where, such as `exists>#1` (binder 1 of the telescope under the leading `∃`) or `and.2>exists>#0`; the other keys as in `hyp-decl`. `[]` when there is none |
 | `hyp-missing:` | decl part | once per claim `decl` not in the built environment | `v`, `theorem` |
 | `hyp-challenge-build:` | Challenge part | once per Challenge module the configurations name | `module`, `ok` (whether `lake build` succeeded; its output is in the side log) |
 | `hyp-challenge:` | Challenge part | once per name in each configuration's `theorem_names` that is in the Challenge environment | the keys of `hyp-decl`, plus `config` (the configuration's path) |
-| `nested-hyp-challenge:` | Challenge part (since 0.32.0) | right after each `hyp-challenge` line | the keys of `nested-hyp`, plus `config` |
+| `nested-hyp-challenge:` | Challenge part (since 0.33.0) | right after each `hyp-challenge` line | the keys of `nested-hyp`, plus `config` |
 | `hyp-corollary:` | Challenge part | for each ordered pair of distinct Challenge theorems where the corollary's type is the other theorem's type with every binder headed by some non-empty set of its hypothesis constants removed | `corollary`, `of`, `drops` (the hypothesis constants whose binders were removed, in the order they first occur), `binders` (the removed positions in `of`'s telescope) |
 | `hyp-proof:` | Challenge part | when a Challenge theorem's type is exactly a hypothesis constant (the head of a `Prop` binder of some Challenge theorem) | `proof`, `proves` |
 | `hyp-witness:` | Challenge part | when a Challenge theorem's type is the expected witness type of a Challenge theorem with at least one hypothesis: `∃` over its non-`Prop` binders in order, of the right-nested `∧` of all its `Prop` binders in order | `witness`, `of` |
-| `hyp-skip:` | Challenge part | the corollary search was not run for a theorem (more than 12 distinct hypothesis constants) | `theorem`, `reason` |
+| `hyp-skip:` | Challenge part | the corollary search was not run for a theorem (more than 12 distinct hypothesis constants), or its witness search ran out of heartbeats (the reason starts "the witness search ran out of heartbeats") | `theorem`, `reason` |
 | `hyp-error:` | either part | the part could not run (for example, the program does not compile on the package's toolchain, a module is not built, or a Challenge module did not build), or a configured Challenge name is not in the Challenge environment | `phase` (`decl` or `challenge`), `message` (`exit N`, then the first error line with every path prefix removed, at most 200 characters, so a redaction never alters it) |
 | `hyp-done:` | the job, last line | always, once | `v` (1); `decls` (the number of `hyp-decl` and `hyp-missing` lines); `challenge` (the number of `hyp-challenge` lines); `configs` (the configuration paths read; `[]` when the Challenge part did not run) |
 
-The two `nested-` lines do not start with `hyp-`, on purpose: lean-pkg before 0.32.0 refuses an
+The two `nested-` lines do not start with `hyp-`, on purpose: lean-pkg before 0.33.0 refuses an
 unknown `hyp-` tag but skips any other line, so it reads a section with them as before, and a log
 written before them has none (its nested facts are "not read", never "none"). They count for the
 redaction check like every other line of the section, and not in `hyp-done`'s counts. They answer a
@@ -360,6 +360,13 @@ and `hyp-skip` are never refusals. The claims ledger reads a section the write-t
 no section, a `hyp-error` of the part it needs, a failed Challenge build or a `hyp-skip` of the theorem
 it needs as missing facts: the claims that use `hypotheses`, `discharges` or `witness` are then
 `hypotheses-unchecked`, never discharged. Only the decl part is needed at the gate stage.
+
+Each step on one theorem (reading its binders, building its expected witness type) has its own
+heartbeat budget, counted from the step's start: Lean's default `maxHeartbeats` (200000), or
+`LEAN_PKG_HYP_HEARTBEATS` when the job's environment sets it (same unit; the skip reason names
+the budget). Before 0.32.0 one budget covered the whole run: a package with many Challenge
+theorems ran out, the run exited 1, and the job recorded a Challenge `hyp-error` and no Challenge
+facts.
 
 ## Declared controls (`controls/1`)
 

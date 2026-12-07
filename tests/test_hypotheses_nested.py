@@ -37,7 +37,7 @@ def log_with(nested=(), nested_challenge=(), main=B_ONLY):
 
 
 def test_an_older_lean_pkg_skips_the_new_lines():
-    """The compatibility contract: lean-pkg before 0.32.0 reads only lines matching ^hyp-[a-z-]+: and refuses an
+    """The compatibility contract: lean-pkg before 0.33.0 reads only lines matching ^hyp-[a-z-]+: and refuses an
     unknown one, so the new lines must not start with `hyp-`, and a section with them is still complete."""
     lines = [nested_line("Demo.main", nb("exists>#1", "Hyp.A")),
              nested_line("Demo.main", config="comparator.json")]
