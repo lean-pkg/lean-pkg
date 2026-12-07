@@ -94,22 +94,6 @@ changes:
       Nothing: diagnostic text only.
     breaking: false
     changelog: Changed
-  - pr: 483
-    id: scan-interpolated-strings
-    kind: behavior
-    area: search, extract
-    summary: >-
-      lean-pkg's Lean scanner (lean_scan) read an interpolated string (s!"…", m!"…", f!"…") as a plain string and
-      ended it at the first quote, so a string literal inside a {…} hole ended the outer string early (#481): a valid
-      file could be refused by decl_spans and strip_comments (an unmatched }, an unclosed string literal or comment),
-      which the extraction ledger and the statements-module check use, and search's declaration fallback could miss
-      every declaration after it. The scanner now reads each hole as a term (nested strings, character literals,
-      comments, «» names; \{ is an escaped brace) and ends the string where Lean does. Plain strings read as before.
-    action: >-
-      Nothing: a file that was read before is read the same way; a file that was refused, or whose later
-      declarations search missed, is now read.
-    breaking: false
-    changelog: Fixed
 # Docs: skills lean-paper-companion (a comparator-tier subsection and an anti-pattern) and
 # lean-fidelity-audit-taxonomy (printed statement drift); skill text only (#491).
 no_author_change: [491]
