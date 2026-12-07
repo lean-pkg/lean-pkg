@@ -81,3 +81,16 @@ changes:
       receipt check --json.
     breaking: false
     changelog: Added
+  - pr: 490
+    id: ledger-copied-binder-hint
+    kind: behavior
+    area: claims ledger
+    summary: >-
+      claims ledger: when a listed hypothesis X is not the head of a binder but a binder head ends in .X (a
+      Challenge copy under another name, such as PkgClaimDefs.X), the hypothesis-not-in-type detail says that
+      nothing checks that such a copy is X and points to docs/comparator.md, "Private helpers and copied
+      references" (#487). The rule is unchanged: the head must be X exactly.
+    action: >-
+      Nothing: diagnostic text only.
+    breaking: false
+    changelog: Changed

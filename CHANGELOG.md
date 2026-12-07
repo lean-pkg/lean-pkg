@@ -21,6 +21,13 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `unlisted_assumptions[]` (#489; #486); the text output, which shows the
   first and a count, now says so. Absent when there is none.
 
+### Changed
+
+- `claims ledger`: the `hypothesis-not-in-type` detail says why a
+  Challenge binder headed by a renamed copy (`<Prefix>.X`) does not count
+  as `X` and points to the comparator guide (#490; #487). The rule is
+  unchanged.
+
 ### Fixed
 
 - `public-safety --baseline REF` no longer reads the content of a tracked

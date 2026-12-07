@@ -327,7 +327,11 @@ def _binder_problems(obj: dict, hyps: list[str], where: str) -> tuple[list[str],
     for h in hyps:
         bs = [b for b in obj["binders"] if b["head"] == h]
         if not bs:
-            absent.append(f"{h} is not the head of a hypothesis binder of {where}")
+            near = sorted({b["head"] for b in obj["binders"] if b["head"].endswith("." + h)})
+            absent.append(f"{h} is not the head of a hypothesis binder of {where}" + (
+                f"; {near[0]} ends in {h}, but nothing checks that a copy under another name is {h}: keep the "
+                f"copy's name and change only its module, so the comparator compares the two (docs/comparator.md, "
+                f"Private helpers and copied references)" if near else ""))
         elif not all(b["explicit"] for b in bs):
             absent.append(f"{h} is a binder of {where}, but not an explicit one (positions "
                           f"{[b['i'] for b in bs if not b['explicit']]})")
