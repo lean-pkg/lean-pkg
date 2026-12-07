@@ -94,3 +94,6 @@ changes:
       Nothing: diagnostic text only.
     breaking: false
     changelog: Changed
+# Docs: skills lean-paper-companion (a comparator-tier subsection and an anti-pattern) and
+# lean-fidelity-audit-taxonomy (printed statement drift); skill text only (#491).
+no_author_change: [491]

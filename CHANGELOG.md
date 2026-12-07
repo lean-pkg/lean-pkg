@@ -49,6 +49,13 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `(site output)` note is refused before anything is written, and
   `page --check --site` reports it as `refused`, not `stale`.
 
+### Documentation
+
+- Skills: `lean-paper-companion` gains a comparator-tier subsection (run
+  `claims ledger` with every gate; restate copied definitions from the
+  source), and `lean-fidelity-audit-taxonomy` a printed-statement-drift
+  trap (#491).
+
 ## [0.31.0] - 2026-12-04
 
 ### Added
