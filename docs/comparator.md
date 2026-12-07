@@ -770,6 +770,11 @@ a Challenge is committed, a person checks each theorem against the source:
    any input).
 6. Write the paper's label, the quoted statement from the source and the
    Challenge theorem side by side, and have a second reader sign each row.
+7. Read every notation, syntax, macro, elaborator or delaborator the
+   Challenge defines: each can make a theorem print as something other than
+   what the kernel checks (`notation "‖" x "‖" => f x` reads as a norm
+   whatever `f` is). Prefer Mathlib's own notation. `palomar check` lists
+   them in one `challenge.notation` warning.
 
 The [lean-claim-ledger](../skills/lean-claim-ledger/SKILL.md),
 [lean-fidelity-audit-taxonomy](../skills/lean-fidelity-audit-taxonomy/SKILL.md)

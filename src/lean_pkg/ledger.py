@@ -418,6 +418,7 @@ def _conditional(claims: list[dict], rows: list[dict], pkg: dict, repo, bound, s
         # proposal 0003: an edge to a conditional claim is stale when Lean proved this claim unconditionally
         decl = fx["decls"].get(r["decl"]) if fx.get("ok") else None
         r["stale_edge"] = bool(not own and decl is not None and not decl["binders"]
+                               and not fx["nested"].get(r["decl"])
                                and stage == "promote" and not comp_diags and credited.get(r["id"]))
 
 

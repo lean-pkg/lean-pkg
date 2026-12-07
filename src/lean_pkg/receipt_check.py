@@ -277,6 +277,7 @@ class Checks:
     def __init__(self, clone: pathlib.Path | None = None, root: pathlib.Path | None = None) -> None:
         self.items: list[dict] = []
         self.exemptions: list[str] = []   # the binding exemptions the verdict needed (formalization.yaml)
+        self.unlisted: list[str] = []     # every unlisted-assumption warning of the coverage check, in full
         # The private clone lives in a temporary directory that is gone when the command ends: a validator's
         # message that names a path inside it (report_log_missing names where it looked) is rewritten to the
         # package-relative path, so the output shows no temporary path (#213).
@@ -685,10 +686,12 @@ def coverage_check(c: Checks, repo: pathlib.Path, pkg: dict, found: dict | None 
         return
     unlisted = cov.unlisted_assumption_warnings(doc, claims, repo, lower[0]["data"], lower[0]["path"]) if lower \
         else []
+    c.unlisted = [c.relative(w) for w in unlisted]
     c.add(cid, PASS, f"{cov.DEFAULT_COVERAGE_FILE}: {len(doc['rows'])} row(s); every compared theorem is the "
           f"declaration of a claim a row names or of an internal or reusable claim (R11)"
           + (f"; warning: {warnings[0]}" if warnings else "")
-          + (f"; warning: {unlisted[0]}" + (f" (and {len(unlisted) - 1} more unlisted assumption(s))"
+          + (f"; warning: {unlisted[0]}" + (f" (and {len(unlisted) - 1} more unlisted assumption(s); --json lists "
+                                              f"them all in unlisted_assumptions)"
                                              if len(unlisted) > 1 else "") if unlisted else ""))
 
 
@@ -1001,6 +1004,8 @@ def do_check(repo_dir: str, commit: str, at: str | None = None, docs_descendants
                "counts": counts, "exemptions": c.exemptions,
                "skipped_records": [v["path"] for v in found["sidecar"]], "checks": c.items,
                "toolchain_advisories": advisories}
+    if c.unlisted:                                  # every unlisted-assumption warning; the text shows the first
+        payload["unlisted_assumptions"] = c.unlisted
     if hyp_view is not None:                        # proposal 0003: only when claims.yaml at X uses the keys
         payload["hypotheses"] = hyp_view
     if attested:

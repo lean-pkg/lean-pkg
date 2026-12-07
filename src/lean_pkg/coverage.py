@@ -391,13 +391,16 @@ def unlisted_assumption_warnings(doc: dict, claims: dict[str, dict], repo: pathl
             if obj is None:
                 continue
             listed = named | {h for h in c.get("hypotheses") or [] if isinstance(h, str)}
-            heads = list(dict.fromkeys(b["head"] for b in obj["binders"]
+            # outer binders, then the nested-hyp ones (under an ∃ or in an ∧ of the conclusion), with their path
+            found = [(b, None) for b in obj["binders"]] + [(b, b["path"]) for b in fx["nested"].get(obj["theorem"], [])]
+            heads = list(dict.fromkeys(b["head"] for b, _p in found
                                        if b["kind"] in UNLISTED_ASSUMPTION_KINDS and b["head"] not in listed
                                        and _ours(b["module"])))
             for h in heads:
-                module = next(b["module"] for b in obj["binders"] if b["head"] == h)
+                module, path = next((b["module"], p) for b, p in found if b["head"] == h)
+                where = "" if path is None else f" nested in its statement (at {path})"
                 out.append(f"rows[{i}] ({r['paper'].get('number')}, {r['class']}): claim {cid} ({obj['theorem']}) "
-                           f"takes the assumption {h}, a Prop def of the package ({module}), that neither the "
+                           f"takes the assumption {h}{where}, a Prop def of the package ({module}), that neither the "
                            f"claim's hypotheses nor the row's inputs name (the gate receipt's sealed verify log): "
                            f"the claims ledger calls it verified without it. List it under hypotheses of {cid} "
                            f"and name it in the row's inputs (class inputs-supplied), or make it part of the "
