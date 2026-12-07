@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-07
+
 ### Added
 
 - `palomar check` warns when a Challenge defines notation, `syntax`, a
@@ -55,6 +57,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `claims ledger` with every gate; restate copied definitions from the
   source), and `lean-fidelity-audit-taxonomy` a printed-statement-drift
   trap (#491).
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.31.0] - 2026-12-04
 
