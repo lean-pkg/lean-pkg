@@ -1095,11 +1095,15 @@ def is_patterns_file(rel: str) -> bool:
 
 def scan_tree(sc: Scanner, root: pathlib.Path, git_mode: bool = True,
               skipped: list[dict] | None = None,
-              base_paths: set[str] | None = None) -> tuple[list[dict], list[str], bool]:
+              base_paths: set[str] | None = None,
+              unchanged: set[str] | None = None) -> tuple[list[dict], list[str], bool]:
     """(hits, warnings, patterns file tracked). A symbolic link is scanned as its target string (what
     git stores and publishes); files not fully scanned go to skipped. base_paths (--baseline): the paths
     tracked at the baseline; a path-name hit on one of them is pre-existing, decided here, where the path is
-    still unredacted (the hit's own path is redacted, so it cannot be matched afterwards)."""
+    still unredacted (the hit's own path is redacted, so it cannot be matched afterwards). unchanged
+    (--baseline): tracked files byte-identical to their blob at the baseline; their content is not read again,
+    since any hit in it would be pre-existing (LO field report: the tree scan, decompressing large receipts, took
+    over 10 minutes with a baseline whose history walk was short)."""
     files, tracked, is_git = tree_files(root, git_mode)
     hits: list[dict] = []
     warnings: list[str] = []
@@ -1122,6 +1126,8 @@ def scan_tree(sc: Scanner, root: pathlib.Path, git_mode: bool = True,
                 hits.append(_hit(sc, "tree", rel, None, "patterns-file", "internal-file",
                                  "the patterns file is in the tree"))
             continue
+        if unchanged is not None and rel in unchanged:
+            continue                              # byte-identical at the baseline: every hit would be pre-existing
         rule = internal_path(rel)
         if rule:
             hits.append(_hit(sc, "tree", rel, None, rule, "internal-file", "internal file by path"))
@@ -1394,7 +1400,9 @@ def scan(pkg: dict, root: pathlib.Path, history: bool = True,
     base = resolve_baseline(root, baseline) if baseline is not None else None
     base_paths = set(core.git(root, "ls-tree", "-r", "--name-only", "-z", base).stdout.split("\0")) - {""} \
         if base is not None else None
-    tree, warnings, pf_tracked = scan_tree(sc, root, git_mode=not export, skipped=skipped, base_paths=base_paths)
+    unchanged = unchanged_since(root, base) if base is not None else None
+    tree, warnings, pf_tracked = scan_tree(sc, root, git_mode=not export, skipped=skipped, base_paths=base_paths,
+                                           unchanged=unchanged)
     history = bool(history and not export and core.git_head(root) is not None)
     hist = scan_history(sc, root, skipped, base) if history else []
     hits = tree + hist
@@ -1419,7 +1427,8 @@ def scan(pkg: dict, root: pathlib.Path, history: bool = True,
     new = [h for h in hits if h.get("baseline", "new") == "new"]
     return {"ok": not blocking(new, strict), "hits": hits,
             "baseline": {"ref": baseline, "commit": base, "new_hits": len(new),
-                         "preexisting_hits": len(hits) - len(new)} if base is not None else None, "tree_hits": len(tree), "history_hits": len(hist),
+                         "preexisting_hits": len(hits) - len(new),
+                         "unchanged_files": len(unchanged or ())} if base is not None else None, "tree_hits": len(tree), "history_hits": len(hist),
             "block_hits": len(hits) - n_warn, "warn_hits": n_warn, "strict": bool(strict),
             "latex_label_hits": sum(1 for h in hits if h["pattern"] == "latex-label"),
             "history_scanned": history, "scope": scope, "package_prefix": prefix,
@@ -1436,6 +1445,23 @@ def resolve_baseline(root: pathlib.Path, ref: str) -> str:
     if p.returncode != 0 or not p.stdout.strip():
         raise core.Fail(f"--baseline {ref}: not a commit in this repository (fetch it first, e.g. origin/main)")
     return p.stdout.strip()
+
+
+def unchanged_since(root: pathlib.Path, base: str) -> set[str]:
+    """Tracked paths (relative to root) whose index blob equals their blob at `base` and whose working copy is
+    clean: their bytes are the baseline's, so the tree scan need not read them."""
+    def blobs(out: str, field: int) -> dict[str, str]:
+        found = {}
+        for entry in out.split("\0"):
+            meta, _, path = entry.partition("\t")
+            parts = meta.split()
+            if path and len(parts) == 3:
+                found[path] = parts[field]
+        return found
+    at_base = blobs(core.git(root, "ls-tree", "-r", "-z", base).stdout, 2)      # mode type sha
+    in_index = blobs(core.git(root, "ls-files", "-s", "-z").stdout, 1)          # mode sha stage
+    dirty = set(core.git(root, "diff", "--name-only", "-z").stdout.split("\0"))
+    return {p for p, sha in in_index.items() if at_base.get(p) == sha and p not in dirty}
 
 
 def preexisting_tree_hits(sc: Scanner, root: pathlib.Path, base: str, tree: list[dict]) -> list[dict]:
@@ -1519,7 +1545,8 @@ def report_lines(name: str, result: dict, quiet: bool = False) -> list[str]:
     old = [h for h in result["hits"] if h.get("baseline") == "pre-existing"]
     if base:
         lines.append(f"  baseline {base['ref']} ({base['commit'][:12]}): {base['new_hits']} new hit(s), "
-                     f"{base['preexisting_hits']} pre-existing in the tree; history reachable from it not scanned")
+                     f"{base['preexisting_hits']} pre-existing in the tree; history reachable from it not scanned, "
+                     f"and {base.get('unchanged_files', 0)} file(s) unchanged since it not read again")
     fail = blocking([h for h in result["hits"] if h.get("baseline", "new") == "new"], result["strict"])
     rest = [h for h in result["hits"] if not any(h is f for f in fail) and not any(h is o for o in old)]
     if not n:
