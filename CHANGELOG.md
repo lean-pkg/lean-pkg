@@ -50,6 +50,12 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   `verification.md` or `coverage.md` (#488; #485): a file without lean-pkg's
   `(site output)` note is refused before anything is written, and
   `page --check --site` reports it as `refused`, not `stale`.
+- lean-pkg's Lean scanner reads an interpolated string (`s!"…"`, `m!"…"`,
+  `f!"…"`) to its real end (#483; #481). A string literal inside a `{…}`
+  hole ended the outer string early, so a valid file could be refused by
+  `decl_spans` and `strip_comments` (the extraction ledger, the statements
+  module check) or have its later declarations missed by search. Each hole
+  is now read as a term; plain strings read as before.
 
 ### Documentation
 
