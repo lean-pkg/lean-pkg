@@ -3260,7 +3260,9 @@ current tree is clean. The sequence:
    Before a push of a branch, `--baseline origin/main` counts only what is
    new since main: history reachable from it is not scanned (much faster on
    a long history), a tree hit the same file at main also has is listed as
-   pre-existing, and the exit code counts the new hits only. `--repo DIR`
+   pre-existing, and the exit code counts the new hits only; a tracked file
+   byte-identical to its blob at REF is not read again, so only what changed
+   since REF costs time. `--repo DIR`
    scans another clone for one call, with the registered checkout's
    untracked patterns file when DIR has none.
 2. Fix the hits. A hit only in the tree is fixed with a commit, followed by

@@ -19,6 +19,15 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   none of them. A field report: `prepare` ran on a lab host, `execute` could
   not, and the reason took a manual investigation.
 
+### Fixed
+
+- `public-safety --baseline REF` no longer reads the content of a tracked
+  file that is byte-identical to its blob at REF (#475): every hit in it
+  would be pre-existing, so the verdict is unchanged. A field report: with
+  a baseline whose history walk covered 11 commits, the tree scan still
+  decompressed every large receipt and took over 10 minutes. JSON
+  `baseline.unchanged_files` counts the files not read.
+
 ## [0.31.0] - 2026-12-04
 
 ### Added
