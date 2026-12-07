@@ -34,6 +34,10 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   out of its own budget prints a `hyp-skip` and is unchecked;
   `LEAN_PKG_HYP_HEARTBEATS` sets the budget. Regenerate `verify.sh` and
   re-gate to use it.
+- `page NAME --site DIR` no longer replaces a hand-maintained
+  `verification.md` or `coverage.md` (#488; #485): a file without lean-pkg's
+  `(site output)` note is refused before anything is written, and
+  `page --check --site` reports it as `refused`, not `stale`.
 
 ## [0.31.0] - 2026-12-04
 
