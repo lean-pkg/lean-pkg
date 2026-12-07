@@ -68,3 +68,16 @@ changes:
       those files, or pass another --site DIR.
     breaking: false
     changelog: Fixed
+  - pr: 489
+    id: receipt-check-unlisted-assumptions-json
+    kind: format
+    area: receipt check
+    summary: >-
+      receipt check --json gains unlisted_assumptions[], every unlisted-assumption warning of the coverage check
+      with package-relative paths (#486); the key is absent when there is none, like hypotheses. The text output
+      still shows the first warning, and its count now ends "--json lists them all in unlisted_assumptions".
+    action: >-
+      Nothing: an additive JSON key. A referee who saw "and N more unlisted assumption(s)" reads them all from
+      receipt check --json.
+    breaking: false
+    changelog: Added
