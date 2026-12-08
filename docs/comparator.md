@@ -2489,6 +2489,42 @@ the `toolchain` mechanism (when only `legacy` is usable it says so, and why
 prints the same verdict on stderr when it starts (a report, never a
 refusal), and `lean-pkg doctor` shows it as its `host` line.
 
+### Palomar's execute stage
+
+`comparator host-check` asks whether this host can make a receipt.
+Palomar's own verifier is a separate question. Its `prepare` stage (the
+source fetch, licence, ORCID iDs, `formalization.yaml` and the comparator
+configuration) runs on any host with Python 3.11 and Ruby. Its `execute`
+stage runs the comparator inside the bubblewrap release Palomar pins
+(`scripts/install_bwrap.sh` at the PalomarSubmission commit `palomar check`
+pins: 0.12.0, the fix for GHSA-pxhw-h44j-8pfx). The verifier checks for that
+version, so running an older system bubblewrap under its tag would misstate
+the sandbox.
+
+`lean-pkg palomar host-check [--json]` checks, read-only and offline, what
+that stage needs. Each line is `ok` or `gap`:
+
+- `bubblewrap`: a `bwrap` at or above the pinned version;
+- `user namespaces`: `bwrap` can create one, and
+  `kernel.apparmor_restrict_unprivileged_userns` is not 1 (where it is, a
+  newly built bubblewrap needs an AppArmor profile in `/etc/apparmor.d`,
+  which only root can add);
+- `build tools`: `meson`, `ninja`, `pkg-config`, the libcap headers and the
+  download tools that `install_bwrap.sh` uses;
+- `sudo`: passwordless, checked with `sudo -n true`, which never prompts;
+- `cgroup delegation`: cgroup v2, and the systemd user manager's cgroup
+  delegates `memory` and `pids`.
+
+Exit 0 when every line is `ok`, 1 otherwise (`--json`: `ok`,
+`palomar_source`, `bwrap_pinned`, `items[{item, ok, detail}]`, `route`). With
+a gap, the last line names the route that needs none of this: Palomar's
+reusable workflow, `PalomarSubmission/.github/workflows/submission.yml`,
+called from the public repository at an exact PalomarSubmission commit
+with `mode: full` (PalomarSubmission's README, "reusable workflow"). It runs
+the whole job, `execute` included, on a GitHub-hosted runner. Only the
+repository's owner can add a workflow, and its report is advisory, not a
+registry submission.
+
 ### Planning routes before sbatch
 
 `lean-pkg comparator host-check --routes [--json]` adds a plan to the

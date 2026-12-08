@@ -9,6 +9,16 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Added
+
+- `lean-pkg palomar host-check [--json]` (#476): read-only and offline,
+  whether this host can run the `execute` stage of Palomar's verifier (the
+  pinned bubblewrap 0.12.0, user namespaces and the AppArmor restriction,
+  the build tools, passwordless sudo, cgroup delegation). Exit 0 ready, 1
+  with gaps; with a gap it names Palomar's reusable workflow, which needs
+  none of them. A field report: `prepare` ran on a lab host, `execute` could
+  not, and the reason took a manual investigation.
+
 ### Changed
 
 - `coverage check`'s unlisted-assumption warning (proposal 0003, open
