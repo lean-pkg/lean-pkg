@@ -197,7 +197,7 @@ one.
 | `depends-on-open` | blocked | a `depends_on` claim in this package is not verified |
 | `depends-on-unknown` | unknown | a `depends_on` claim is in another package or not in this claims file |
 | `hypotheses-unchecked` | open | the claim sets `hypotheses` or `discharges`, with or without `witness` (a claim that sets only `witness` is not conditional and keeps its status; its witness is then `unchecked` with a `why`, proposal 0011) ([conditional claims](prior-art.md#conditional-claims)), but the sealed verify log at the gate-bound commit lacks the facts to judge them: no `hyp-probe/1` section (a verify script without the probe: regenerate it and re-gate), a part of the probe that did not run, a skipped corollary search, or a claim judged by more than one comparator name |
-| `hypothesis-not-in-type` | failed | a listed hypothesis is not an explicit binder of the declaration's type at the gate-bound commit (renamed, dropped or implicit), or, at the promote stage, of its Challenge theorem |
+| `hypothesis-not-in-type` | failed | a listed hypothesis is not an explicit binder of the declaration's type at the gate-bound commit (renamed, dropped or implicit), nor one nested under an `∃` or an `∧` of its conclusion (a `nested-hyp` line), or, at the promote stage, of its Challenge theorem |
 | `hypothesis-inadmissible` | failed | a listed hypothesis is an `axiom`, `opaque` or `theorem` constant, not a `def` or an inductive `Prop` |
 | `hypothesis-open` | conditional | a listed hypothesis has no discharge at the gate-bound commit; the detail names it and says why |
 | `discharge-type-mismatch` | failed | on the corollary: its Challenge type is not the discharged claim's type with exactly the discharged binders removed, or a proof claim's type is not exactly the hypothesis (compared strictly, no unfolding) |
@@ -250,6 +250,28 @@ Lean printed in the bound build. Nothing is stored; every call recomputes.
   claim may set `witness`, conditional or not (proposal 0011). For a claim
   that sets only `witness`, missing facts give `unchecked` with `why` (the
   reason, which the page shows) instead of `hypotheses-unchecked`.
+- `hypothesis_sources` (optional, since 0.33.0) marks a listed hypothesis
+  that is a published theorem the package takes as an input, not an
+  unproved step of the paper:
+
+  ```yaml
+  hypotheses: [Hyp.RoyenInput]
+  hypothesis_sources:
+    Hyp.RoyenInput: {kind: imported, cite: "Royen 2014; Latała and Matlak 2017"}
+  ```
+
+  Each key must be one of the claim's `hypotheses`, and each value exactly
+  `{kind, cite}`: `kind` is `imported` (the only kind) and `cite` names the
+  source. It proves nothing, so the claim stays `conditional` and the status
+  does not change. Each hypothesis row then carries `source: {kind, cite}`
+  (an inherited one takes it from the `via` claim), and the outputs name it:
+  - the ledger text ends the row with `[imported]` when every outstanding
+    hypothesis is imported, and adds `; imported: CITE` to that hypothesis
+    line;
+  - `claims list` shows `(conditional: imported)`;
+  - the page lists such hypotheses as "Imported (published results taken as
+    inputs, not proved here)", with "imported from CITE", apart from
+    "Outstanding".
 - `counts` gains `conditional`, `--json` gains `conditional_required` (the
   required claims that are conditional) and `outstanding_hypotheses`, and
   `ledger_digest` covers the new row keys, all only when some claim uses the
@@ -312,7 +334,7 @@ other package each one is byte for byte what it was
 - **`coverage check`** (stage H5, open question 7): a warning, never an
   error, for an assumption a mapped theorem takes that neither its claim's
   `hypotheses` nor its row's inputs name, when the gate receipt's sealed log
-  shows its head is a `Prop` `def` of the package; `receipt check`'s
+  shows its head is a `Prop` `def` or an inductive `Prop` of the package; `receipt check`'s
   `coverage` check carries the first one
   ([page.md](page.md#unlisted-assumptions)). This one fires for a package
   that does not use the keys too, but only when its sealed log has the

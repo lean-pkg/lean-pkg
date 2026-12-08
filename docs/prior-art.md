@@ -100,7 +100,7 @@ and the index ([conditional claims](index-catalog.md#conditional-claims))
 say what the ledger judged, and never call a result with an outstanding
 hypothesis verified without saying under what. An assumption the
 declaration takes that no one lists is the author's choice; `coverage check`
-warns about one that is a `Prop` `def` of the package
+warns about one that is a `Prop` `def` or an inductive `Prop` of the package
 ([unlisted assumptions](page.md#unlisted-assumptions)).
 
 ### Manuscript findings

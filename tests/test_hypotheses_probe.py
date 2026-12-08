@@ -350,10 +350,10 @@ def _facts(text: str, tag: str) -> list[dict]:
 def test_real_section_is_complete(section):
     summary, refusals, lines = hyp.judge_structure(section, (FIXTURE / "claims.yaml").read_bytes())
     assert refusals == [], refusals
-    assert summary["decls"] == 7 and summary["missing"] == 1 and summary["challenge"] == 23
+    assert summary["decls"] == 9 and summary["missing"] == 1 and summary["challenge"] == 23
     assert summary["errors"] == 0 and summary["skipped"] == 1
     assert section.startswith(H + "\n") and section.endswith(
-        'hyp-done: {"v":1,"decls":7,"challenge":23,"configs":["comparator.json"]}\n')
+        'hyp-done: {"v":1,"decls":9,"challenge":23,"configs":["comparator.json"]}\n')
     assert 'hyp-challenge-build: {"module":"Fx.Challenge","ok":true}' in section
 
 
@@ -371,6 +371,24 @@ def test_real_decl_part_reads_heads_kinds_and_binders(section):
     assert kinds == {"Paper.useAx": "axiom", "Paper.useOp": "opaque", "Paper.useInd": "inductive"}
     assert decls["Paper.useAx"]["binders"][0]["module"] == "Fx.Heads"
     assert _facts(section, "hyp-missing") == [{"v": 1, "theorem": "Paper.gone"}]
+
+
+@pytest.mark.timeout(1500)
+def test_real_nested_inputs_are_read(section):
+    """LO field report: a named input after a leading ∃ or inside an ∧ heads no outer binder; nested-hyp shows
+    it with its path, and every decl and every Challenge theorem gets its line (possibly empty)."""
+    decls = {o["theorem"]: o for o in _facts(section, "hyp-decl")}
+    nested = {o["theorem"]: o["binders"] for o in _facts(section, "nested-hyp")}
+    assert decls["Paper.nestedExists"]["binders"] == [] and decls["Paper.nestedAnd"]["binders"] == []
+    assert nested["Paper.nestedExists"] == [
+        {"path": "exists>#1", "head": "Hyp.PA", "kind": "def", "module": "Fx.Statements"}]
+    assert nested["Paper.nestedAnd"] == [
+        {"path": "and.2>#0", "head": "Hyp.D", "kind": "def", "module": "Fx.Statements"}]
+    assert nested["Paper.main"] == [] and set(nested) == set(decls)
+    chal = {(o["theorem"], o["config"]) for o in _facts(section, "nested-hyp-challenge")}
+    assert chal == {(o["theorem"], o["config"]) for o in _facts(section, "hyp-challenge")}
+    fx = hyp.facts(section)
+    assert fx["ok"] and fx["nested"]["Paper.nestedExists"][0]["head"] == "Hyp.PA"
 
 
 @pytest.mark.timeout(1500)
@@ -399,6 +417,20 @@ def test_real_proof_facts(section):
 def test_real_witness_facts(section):
     of_three2 = {o["witness"] for o in _facts(section, "hyp-witness") if o["of"] == "Audit.three2"}
     assert of_three2 == {"Audit.witness_ok"}       # not missing B, reordered ∃, or over the wrong parameter
+
+
+@pytest.mark.timeout(1500)
+def test_real_each_step_has_its_own_heartbeat_budget(built, section, monkeypatch):
+    """Field report (83 Challenge theorems): one heartbeat budget for the whole Challenge run ran out in the
+    witness search after printing every hyp-challenge line; the run exited 1, so the job wrote a Challenge
+    hyp-error and hyp-done counted no Challenge theorem. Measured on this fixture: the
+    0.31.0 probe with a budget of 10 (maxHeartbeats units) dies at `whnf` after 36 of its 37 lines. Each step now
+    counts from its own start, so a budget of 5 gives the same section as Lean's default."""
+    d, _env = built
+    monkeypatch.setenv("LEAN_PKG_HYP_HEARTBEATS", "5")
+    small = hyp.probe(d, timeout=900)
+    assert hyp.judge_structure(small, (FIXTURE / "claims.yaml").read_bytes())[1] == []
+    assert small == section
 
 
 @pytest.mark.timeout(1500)

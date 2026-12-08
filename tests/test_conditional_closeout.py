@@ -81,10 +81,15 @@ def test_no_warning_for_a_head_outside_the_package(lp, env, capsys, monkeypatch)
     assert rc == 0 and not [x for x in data["warnings"] if "open question 7" in x]
 
 
-def test_no_warning_for_a_head_that_is_not_a_def(lp, env, capsys, monkeypatch):
-    _beta(env, monkeypatch, binders=[binder(0, "Hyp.A", kind="inductive"), binder(1, "Hyp.B", kind="theorem")])
+def test_an_inductive_prop_head_warns_and_a_theorem_head_does_not(lp, env, capsys, monkeypatch):
+    # A named input written as `structure Hyp.A ... : Prop` is an inductive Prop, a kind the hypotheses check
+    # admits (hypotheses.ADMISSIBLE_KINDS), so leaving it unlisted is warned about as for a Prop def.
+    _beta(env, monkeypatch, binders=[binder(0, "Hyp.A", kind="inductive"), binder(1, "Hyp.B", kind="theorem"),
+                                     binder(2, "Hyp.C", kind="axiom")])
     rc, _text, data = _check(lp, env, capsys)
-    assert rc == 0 and not [x for x in data["warnings"] if "open question 7" in x]
+    w = [x for x in data["warnings"] if "open question 7" in x]
+    assert rc == 0 and len(w) == 1, data["warnings"]
+    assert "takes the assumption Hyp.A, an inductive Prop of the package (Demo.Statements), that neither" in w[0]
 
 
 def test_no_warning_without_a_readable_sealed_log(lp, env, capsys, monkeypatch):
@@ -158,16 +163,22 @@ def test_receipt_check_coverage_item_warns_and_still_passes(lp, tmp_path, capsys
                                      "a row names or of an internal or reusable claim (R11); warning: rows[0] "
                                      "(Theorem 1, same-assumptions): claim demo/main (main) takes the assumption "
                                      "Hyp.A,"), item
-    assert item["detail"].endswith("(proposal 0003, open question 7) (and 1 more unlisted assumption(s))")
+    assert item["detail"].endswith("(proposal 0003, open question 7) (and 1 more unlisted assumption(s); --json "
+                                   "lists them all in unlisted_assumptions)")
+    # the JSON carries every warning, the first being the one the text shows
+    assert len(data["unlisted_assumptions"]) == 2
+    assert item["detail"].split("; warning: ", 1)[1].startswith(data["unlisted_assumptions"][0])
+    assert "Hyp.B" in data["unlisted_assumptions"][1]
     assert "hypotheses" not in data                 # the claims use no key: no hypotheses check
 
 
 def test_receipt_check_coverage_item_is_unchanged_without_the_section(lp, tmp_path, capsys):
     repo, x = _published(tmp_path, "fixture verify log\n")
-    rc, item, _data = _coverage_item(lp, capsys, repo, x)
+    rc, item, data = _coverage_item(lp, capsys, repo, x)
     assert rc == 0 and item["verdict"] == "pass"
     assert item["detail"] == ("coverage.yaml: 2 row(s); every compared theorem is the declaration of a claim a row "
                               "names or of an internal or reusable claim (R11)")
+    assert "unlisted_assumptions" not in data       # the key appears only when there is a warning
 
 
 def test_receipt_check_coverage_item_without_a_lower_receipt_reads_no_log(tmp_path, monkeypatch):
