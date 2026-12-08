@@ -58,6 +58,12 @@ Deep traps:
   paper being formalized. If it was copied from a comparison paper, check
   which object and which limit it denotes there.
 
+- **Printed statement drift.** A restatement copied from `#check` or
+  `#print` output is not the declaration: the printer elides deep terms as
+  `⋯`, drops the `open scoped` that makes notation resolve, and prints
+  coercions that elaborate to another term (`↑⊤` is not `∞`). Copy from the
+  source and compare the elaborated types, not the printed strings.
+
 Named hypotheses obey a soundness rule: a named hypothesis must not be
 stronger than the published result it stands for. Compare it with the cited
 statement hypothesis by hypothesis. A false named hypothesis is worse than no

@@ -48,7 +48,13 @@ CLAIM_STATUSES = ("reusable", "internal", "experimental", "superseded")
 # and with which proof claims; a witness claim shows that the hypotheses can hold together. Same package only
 # (open question 2). Proposal 0011: `witness` is accepted on any claim, conditional or not; a claim that sets
 # only `witness` stays verified when the facts to judge it are missing (its witness is then `unchecked`).
-OPTIONAL_CLAIM_KEYS = ("statement_basis", "manuscript_findings", "judged_as", "hypotheses", "discharges", "witness")
+OPTIONAL_CLAIM_KEYS = ("statement_basis", "manuscript_findings", "judged_as", "hypotheses", "discharges", "witness",
+                       "hypothesis_sources")
+# hypothesis_sources: {listed hypothesis: {kind, cite}}. kind `imported`: the hypothesis is a published theorem the
+# package takes as an input, not an unproved step of the paper (a field report: Royen's Gaussian correlation
+# inequality). The claim stays conditional (nothing here proves it); the ledger and the page say "imported" and cite.
+SOURCE_KINDS = ("imported",)
+SOURCE_KEYS = ("kind", "cite")
 CONDITIONAL_KEYS = ("hypotheses", "discharges", "witness")
 DISCHARGE_KEYS = ("claim", "hypotheses", "proofs")
 CROSS_PACKAGE_DISCHARGE = "cross-package discharge is not implemented (proposal 0003, open question 2)"
@@ -127,6 +133,8 @@ def normalize_claim(c: dict) -> dict:
             DISCHARGE_KEYS) else d
     if c.get("witness") is not None:
         out["witness"] = c["witness"]
+    if c.get("hypothesis_sources"):
+        out["hypothesis_sources"] = c["hypothesis_sources"]
     return out
 
 
@@ -313,7 +321,37 @@ def _conditional_errors(c: dict, where: str) -> list[str]:
                           f"that the hypotheses can hold together")
         # proposal 0011: any claim whose theorem has a hypothesis may name a witness, not only a conditional
         # one; a declaration with no hypothesis at all is caught by the probe (witness-type-mismatch)
+    errors += _source_errors(c, where)
     return errors
+
+
+def _source_errors(c: dict, where: str) -> list[str]:
+    hs = c.get("hypothesis_sources")
+    if hs is None:
+        return []
+    if not isinstance(hs, dict) or not hs:
+        return [f"{where}.hypothesis_sources must be a non-empty mapping from a hypothesis the claim lists to "
+                f"{{kind: imported, cite: TEXT}}, got {hs!r}"]
+    own = [h for h in c.get("hypotheses") or [] if isinstance(h, str)]
+    errors = []
+    for name, v in hs.items():
+        at = f"{where}.hypothesis_sources[{name!r}]"
+        if name not in own:
+            errors.append(f"{at}: {name} is not one of the claim's hypotheses ({', '.join(own) or 'none'})")
+        if not isinstance(v, dict) or set(v) != set(SOURCE_KEYS):
+            errors.append(f"{at} must be {{kind, cite}} exactly, got {v!r}")
+        elif v["kind"] not in SOURCE_KINDS:
+            errors.append(f"{at}.kind must be one of {', '.join(SOURCE_KINDS)}, got {v['kind']!r}")
+        elif not isinstance(v["cite"], str) or not v["cite"].strip():
+            errors.append(f"{at}.cite must name the published source (authors, year, where), got {v['cite']!r}")
+    return errors
+
+
+def imported_only(c: dict) -> bool:
+    """Whether every hypothesis the claim lists is marked imported (hypothesis_sources)."""
+    own = [h for h in c.get("hypotheses") or [] if isinstance(h, str)]
+    hs = c.get("hypothesis_sources") if isinstance(c.get("hypothesis_sources"), dict) else {}
+    return bool(own) and all(isinstance(hs.get(h), dict) and hs[h].get("kind") == "imported" for h in own)
 
 
 def _conditional_cross_errors(claims: list, by_id: dict, pkg_name: str | None) -> list[str]:
@@ -774,6 +812,8 @@ def do_claims_list(reg: dict, name: str | None) -> tuple[list[str], dict]:
                    "pin": pkg.get("claims_synced_commit")}
             if c.get("hypotheses"):              # proposal 0003: a claim with hypotheses is conditional, always
                 row["conditional"] = True
+                if imported_only(c):
+                    row["imported"] = True
             rows.append(row)
     cov = coverage(name, reg["packages"][name]) if name is not None else None
     if not rows:
@@ -782,7 +822,8 @@ def do_claims_list(reg: dict, name: str | None) -> tuple[list[str], dict]:
         return (["no cached claims for any package; run `lean-pkg claims sync NAME`"],
                 {"ok": True, "claims": []})
     head = ("ID", "KIND", "STATUS", "TRUST", "PIN", "DECL")
-    table = [head] + [(r["id"], r["kind"], str(r["status"]) + (" (conditional)" if r.get("conditional") else ""),
+    table = [head] + [(r["id"], r["kind"], str(r["status"]) + (" (conditional: imported)" if r.get("imported") else
+                                           " (conditional)" if r.get("conditional") else ""),
                        r["trust"], str(r["pin"] or "")[:12], r["decl"]) for r in rows]
     widths = [max(len(str(t[i])) for t in table) for i in range(len(head) - 1)]
     lines = ["  ".join(str(t[i]).ljust(widths[i]) for i in range(len(head) - 1)) + "  " + str(t[-1])

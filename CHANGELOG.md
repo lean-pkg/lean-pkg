@@ -23,6 +23,107 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   intake was run by hand around five traps, and `palomar check`'s
   `commit.not_pushed` reads local refs, which a private mirror satisfies.
 
+### Changed
+
+- `coverage check`'s unlisted-assumption warning (proposal 0003, open
+  question 7) also names a binder headed by an inductive `Prop` of the
+  package, such as a `structure ... : Prop`, outer or nested, as it named a
+  `Prop` `def` (#492): those are the two kinds a listed hypothesis may be.
+  A field report: a package whose named inputs are structures got no
+  warning for an input that no claim listed. The warning says "an
+  inductive Prop of the package"; it never changes an exit code.
+
+## [0.33.0] - 2026-12-07
+
+### Added
+
+- Optional claims.yaml key `hypothesis_sources` (#479): `{HYPOTHESIS:
+  {kind: imported, cite: TEXT}}` marks a listed hypothesis as a published
+  theorem the package takes as an input, not an unproved step of the paper.
+  The claim stays conditional; the ledger text tags the row `[imported]`
+  and cites, `claims list` says `(conditional: imported)`, and the page
+  lists it as "Imported" with its citation, apart from "Outstanding". A
+  field report: a package taking Royen's Gaussian correlation inequality as
+  a hypothesis had to explain it in the claim summary.
+
+### Changed
+
+- A named input stated after a leading `∃` or inside an `∧` of a claim's
+  conclusion is now seen (#477). The verify scripts' hypotheses probe
+  prints a `nested-hyp:` line after each `hyp-decl` (and
+  `nested-hyp-challenge:` after each `hyp-challenge`); a hypothesis listed
+  under `hypotheses` that heads such a binder is in the type, so the claim
+  is conditional, and `coverage check` warns about an unlisted one with its
+  path. A field report: `∃ C, ∀ t, NamedInput … → …` heads no outer
+  binder, so the input could not be listed and the claims ledger called the
+  claim verified. lean-pkg before 0.33.0 skips the new lines.
+
+### Fixed
+
+- lean-pkg's Lean scanner reads an interpolated string (`s!"…"`, `m!"…"`,
+  `f!"…"`) to its real end (#483; #481). A string literal inside a `{…}`
+  hole ended the outer string early, so a valid file could be refused by
+  `decl_spans` and `strip_comments` (the extraction ledger, the statements
+  module check) or have its later declarations missed by search. Each hole
+  is now read as a term; plain strings read as before.
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
+
+Zenodo version DOI: [10.5281/zenodo.24958567](https://doi.org/10.5281/zenodo.24958567)
+
+## [0.32.0] - 2026-12-07
+
+### Added
+
+- `palomar check` warns when a Challenge defines notation, `syntax`, a
+  macro, an elaborator or a delaborator (#484; #482): one `warn` gap,
+  `challenge.notation`, lists each with its line, since such a command can
+  make a theorem print as something other than what the kernel checks. The
+  comparator guide's "Do not weaken the statement" checklist gains an
+  item 7.
+- `receipt check --json` lists every unlisted assumption in
+  `unlisted_assumptions[]` (#489; #486); the text output, which shows the
+  first and a count, now says so. Absent when there is none.
+
+### Changed
+
+- `claims ledger`: the `hypothesis-not-in-type` detail says why a
+  Challenge binder headed by a renamed copy (`<Prefix>.X`) does not count
+  as `X` and points to the comparator guide (#490; #487). The rule is
+  unchanged.
+
+### Fixed
+
+- `public-safety --baseline REF` no longer reads the content of a tracked
+  file that is byte-identical to its blob at REF (#475): every hit in it
+  would be pre-existing, so the verdict is unchanged. A field report: with
+  a baseline whose history walk covered 11 commits, the tree scan still
+  decompressed every large receipt and took over 10 minutes. JSON
+  `baseline.unchanged_files` counts the files not read.
+- The hypotheses probe of the verify scripts gives each step on one theorem
+  its own heartbeat budget (#480). The whole Challenge run shared Lean's
+  default budget, so a package with 83 Challenge theorems ran out in the
+  witness search; the run exited 1, so the section held a Challenge
+  `hyp-error` and no Challenge facts. A witness search that runs
+  out of its own budget prints a `hyp-skip` and is unchecked;
+  `LEAN_PKG_HYP_HEARTBEATS` sets the budget. Regenerate `verify.sh` and
+  re-gate to use it.
+- `page NAME --site DIR` no longer replaces a hand-maintained
+  `verification.md` or `coverage.md` (#488; #485): a file without lean-pkg's
+  `(site output)` note is refused before anything is written, and
+  `page --check --site` reports it as `refused`, not `stale`.
+
+### Documentation
+
+- Skills: `lean-paper-companion` gains a comparator-tier subsection (run
+  `claims ledger` with every gate; restate copied definitions from the
+  source), and `lean-fidelity-audit-taxonomy` a printed-statement-drift
+  trap (#491).
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
+
+Zenodo version DOI: [10.5281/zenodo.24942407](https://doi.org/10.5281/zenodo.24942407)
+
 ## [0.31.0] - 2026-12-04
 
 ### Added

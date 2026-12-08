@@ -352,7 +352,11 @@ def input_hypothesis_problems(doc: dict, claims: dict[str, dict], where: str) ->
     return errors
 
 
-UNLISTED_ASSUMPTION_KINDS = ("def",)            # open question 7: a binder headed by a `Prop` def of the package
+# open question 7: a binder headed by a `Prop` def or an inductive `Prop` (a `structure ... : Prop`, a `class ... :
+# Prop`) of the package, the kinds the hypotheses check admits (hypotheses.ADMISSIBLE_KINDS). Every binder of a
+# hyp-decl or nested-hyp line is a `Prop`, so an `inductive` head is an inductive `Prop`.
+UNLISTED_ASSUMPTION_KINDS = ("def", "inductive")
+UNLISTED_KIND_WORDS = {"def": "a Prop def", "inductive": "an inductive Prop"}
 UNLISTED_ASSUMPTION_CLASSES = ("same-assumptions", "inputs-supplied")
 
 
@@ -361,8 +365,8 @@ def unlisted_assumption_warnings(doc: dict, claims: dict[str, dict], repo: pathl
     """Proposal 0003, open question 7: a warning, never an error, for each assumption a mapped theorem takes
     that is not listed: an explicit-or-not binder of the claim's declaration, as the hyp-decl lines of the
     hyp-probe/1 section of the lower-tier receipt's sealed verify log (`receipt`, at `rel`; hash-checked by
-    gate.sealed_log_text) show it, whose head is a `Prop` def declared in a module of the package (its file is
-    committed at HEAD), and that neither the claim's `hypotheses` nor a {hypothesis, text} input of the row
+    gate.sealed_log_text) show it, whose head is a `Prop` def or an inductive `Prop` declared in a module of the
+    package (its file is committed at HEAD), and that neither the claim's `hypotheses` nor a {hypothesis, text} input of the row
     names. Paper rows of class same-assumptions or inputs-supplied only (a library row is its Lean statement).
     [] when there is no receipt, no readable log or no complete section: no data, no warning."""
     from . import hypotheses as hyp
@@ -391,16 +395,19 @@ def unlisted_assumption_warnings(doc: dict, claims: dict[str, dict], repo: pathl
             if obj is None:
                 continue
             listed = named | {h for h in c.get("hypotheses") or [] if isinstance(h, str)}
-            heads = list(dict.fromkeys(b["head"] for b in obj["binders"]
+            # outer binders, then the nested-hyp ones (under an ∃ or in an ∧ of the conclusion), with their path
+            found = [(b, None) for b in obj["binders"]] + [(b, b["path"]) for b in fx["nested"].get(obj["theorem"], [])]
+            heads = list(dict.fromkeys(b["head"] for b, _p in found
                                        if b["kind"] in UNLISTED_ASSUMPTION_KINDS and b["head"] not in listed
                                        and _ours(b["module"])))
             for h in heads:
-                module = next(b["module"] for b in obj["binders"] if b["head"] == h)
+                module, path, kind = next((b["module"], p, b["kind"]) for b, p in found if b["head"] == h)
+                where = "" if path is None else f" nested in its statement (at {path})"
                 out.append(f"rows[{i}] ({r['paper'].get('number')}, {r['class']}): claim {cid} ({obj['theorem']}) "
-                           f"takes the assumption {h}, a Prop def of the package ({module}), that neither the "
-                           f"claim's hypotheses nor the row's inputs name (the gate receipt's sealed verify log): "
-                           f"the claims ledger calls it verified without it. List it under hypotheses of {cid} "
-                           f"and name it in the row's inputs (class inputs-supplied), or make it part of the "
+                           f"takes the assumption {h}{where}, {UNLISTED_KIND_WORDS[kind]} of the package ({module}), "
+                           f"that neither the claim's hypotheses nor the row's inputs name (the gate receipt's sealed "
+                           f"verify log): the claims ledger calls it verified without it. List it under hypotheses of "
+                           f"{cid} and name it in the row's inputs (class inputs-supplied), or make it part of the "
                            f"statement (proposal 0003, open question 7)")
     return out
 

@@ -577,6 +577,7 @@ def config_gaps(tree: Tree, policy: dict, rel: str) -> list[dict]:
                          "state fewer or shorter declarations in the Challenge", [tree.project(csrc)]))
     if blob is not None:
         gaps += challenge_import_gaps(tree, rel, ch, csrc, blob)
+        gaps += challenge_notation_gaps(tree, rel, ch, csrc, blob)
     holes = cfg.get("definition_names") or []
     if isinstance(holes, list) and holes:
         try:
@@ -626,6 +627,42 @@ def challenge_import_gaps(tree: Tree, rel: str, ch: str, csrc: str, blob: bytes)
                              f"conditional claims go in the one declared statements module ({stm.KEY} in "
                              f"{tree.claims_file}); commit, re-gate", [path]))
     return gaps
+
+
+_LEAD = (r"^[ \t]*(?:@\[[^\]\n]*\][ \t\n]*)*"
+         r"(?:(?:private|protected|noncomputable|local|public|meta|scoped(?:\[[^\]\n]*\])?)[ \t]+)*")
+NOTATION_COMMANDS = (
+    ("notation", re.compile(_LEAD + r"(?:notation3|notation|infixl|infixr|infix|prefix|postfix)\b", re.M)),
+    ("macro", re.compile(_LEAD + r"(?:macro_rules|macro)\b", re.M)),
+    ("syntax", re.compile(_LEAD + r"syntax\b", re.M)),
+    ("elab", re.compile(_LEAD + r"(?:elab_rules|elab)\b", re.M)),
+    ("delab", re.compile(r"(?:@\[|\battribute[ \t]*\[)[^\]\n]*\b(?:delab|app_delab|app_unexpander)\b")),
+)
+
+
+def challenge_notation_gaps(tree: Tree, rel: str, ch: str, csrc: str, blob: bytes) -> list[dict]:
+    """One warning listing the notation, syntax, macro, elaborator and delaborator commands a Challenge
+    defines. Each can make a theorem print as something other than what the kernel checks (`notation "‖" x "‖"
+    => f x` reads as a norm whatever `f` is), so a reader must read them; what they mean is not judged here.
+    Read on the text with comments, strings and character literals blanked; a file lean-pkg's scanner cannot
+    read gets no gap here (the scanner's refusal is reported where it applies)."""
+    text = blob.decode("utf-8", "replace")
+    try:
+        masked = lean_scan._blank(text, lean_scan._lex(text), lean_scan._COMMENT_KINDS + ("string", "char"))
+    except lean_scan.ScanError:
+        return []
+    # the line of the command word itself (an attribute may sit on the line above)
+    found = sorted((masked.count("\n", 0, m.end()) + 1, kind)
+                   for kind, rx in NOTATION_COMMANDS for m in rx.finditer(masked))
+    if not found:
+        return []
+    items = ", ".join(f"{kind} (line {line})" for line, kind in found)
+    return [_gap("challenge.notation", "warn",
+                 f"{rel}: challenge_module {ch} defines {items}: a theorem can then print as something other "
+                 f"than what the kernel checks, and no check here reads what they unfold to",
+                 "state the Challenge with Mathlib's own notation and drop these commands; or keep each and say in "
+                 "the submission what it unfolds to, since a reader of the Challenge must read them",
+                 [tree.project(csrc)])]
 
 
 # --------------------------------------------------------------------------

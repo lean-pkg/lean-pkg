@@ -14,7 +14,8 @@ writes) run `hypotheses_run` (`job_sh()` below) after `claim_axioms_run`, append
     hyp-corollary: {...}          `sorry` warnings never reach sorry_count; only its status line enters the log.
     hyp-proof: {...}              Then every configured Challenge theorem, and positive facts only.
     hyp-witness: {...}
-    hyp-skip: {...}             the corollary search not run (more than 12 distinct hypothesis constants)
+    hyp-skip: {...}             the corollary search not run (more than 12 distinct hypothesis constants), or
+                                the witness search ran out of heartbeats (the reason starts with WITNESS_SKIP)
     hyp-error: {...}            a part that could not run (never a refusal: consumers read it as unchecked)
     hyp-done: {...}             the last line, written by the job with the counts
 
@@ -49,14 +50,20 @@ SCRIPT = pathlib.Path(__file__).with_name("scripts") / "HypProbe.lean"
 FORMAT = "hyp-probe/1"
 HEADER = f"== lean-pkg hypotheses ({FORMAT}) =="
 MAX_HYPS = 12               # HypProbe.MAX_HYPS: above it the corollary search prints hyp-skip
+WITNESS_SKIP = "the witness search ran out of heartbeats"   # HypProbe.WITNESS_SKIP: a hyp-skip reason's start
 DEFAULT_TIMEOUT = 1800.0
 SIDE_LOG = "hyp-challenge-build.log"
 # The claims.yaml keys that switch the Challenge part on (the job greps the same pattern).
 KEYS_RE = re.compile(r"^[ \t-]+(hypotheses|discharges|witness):", re.M)
-_TAG_LINE = re.compile(r"^(hyp-[a-z-]+):(.*?)\r?$")
+_TAG_LINE = re.compile(r"^(hyp-[a-z-]+|nested-hyp(?:-challenge)?):(.*?)\r?$")
+# nested-hyp(-challenge) lines (lean-pkg 0.33.0) are additive: a lean-pkg before them skips a line that does not
+# start with `hyp-`, so their absence (an older verify script) means "not read", never "none".
+NESTED_TAGS = ("nested-hyp", "nested-hyp-challenge")
 
 _BINDER_KEYS = {"i": int, "head": str, "kind": str, "module": str, "explicit": bool}
 _DECL_KEYS = {"v": int, "theorem": str, "binders": list, "data_binders": int}
+_NESTED_BINDER_KEYS = {"path": str, "head": str, "kind": str, "module": str}
+_NESTED_KEYS = {"v": int, "theorem": str, "binders": list}
 # tag -> {key: type} (exact key sets; `v` must be 1)
 TAGS: dict[str, dict[str, type]] = {
     "hyp-decl": _DECL_KEYS,
@@ -69,6 +76,8 @@ TAGS: dict[str, dict[str, type]] = {
     "hyp-skip": {"theorem": str, "reason": str},
     "hyp-error": {"phase": str, "message": str},
     "hyp-done": {"v": int, "decls": int, "challenge": int, "configs": list},
+    "nested-hyp": _NESTED_KEYS,
+    "nested-hyp-challenge": {**_NESTED_KEYS, "config": str},
 }
 FACT_TAGS = ("hyp-corollary", "hyp-proof", "hyp-witness")
 
@@ -93,7 +102,12 @@ def _shape_problem(tag: str, obj) -> str | None:
             return f"`{k}` is not a {typ.__name__}"
     if "v" in keys and obj["v"] != 1:
         return f"`v` is {obj['v']!r}, not 1"
-    if "binders" in keys and tag != "hyp-corollary":
+    if tag in NESTED_TAGS:
+        for b in obj["binders"]:
+            if not isinstance(b, dict) or set(b) != set(_NESTED_BINDER_KEYS) or not all(
+                    _is(b[k], t) for k, t in _NESTED_BINDER_KEYS.items()):
+                return "a binder is not {path, head, kind, module}"
+    elif "binders" in keys and tag != "hyp-corollary":
         for b in obj["binders"]:
             if not isinstance(b, dict) or set(b) != set(_BINDER_KEYS) or not all(
                     _is(b[k], t) for k, t in _BINDER_KEYS.items()):
@@ -115,8 +129,10 @@ def _identity(tag: str, obj: dict):
     Challenge module build; any other line only once as written."""
     if tag in ("hyp-decl", "hyp-missing"):
         return ("decl", obj["theorem"])
-    if tag == "hyp-challenge":
+    if tag in ("hyp-challenge", "nested-hyp-challenge"):
         return (tag, obj["theorem"], obj["config"])
+    if tag == "nested-hyp":
+        return (tag, obj["theorem"])
     if tag == "hyp-challenge-build":
         return (tag, obj["module"])
     return None
@@ -247,7 +263,8 @@ def judge_structure(text: str, claims_bytes: bytes | None = None,
                              + ("; the claims that use hypotheses, discharges or witness will be unchecked"
                                 if keyed else "; claims.yaml uses no hypotheses, discharges or witness"))
             elif tag == "hyp-skip":
-                lines.append(f"· hypotheses: corollary search skipped for {obj['theorem']} ({obj['reason'][:200]})")
+                what = "witness" if obj["reason"].startswith(WITNESS_SKIP) else "corollary"
+                lines.append(f"· hypotheses: {what} search skipped for {obj['theorem']} ({obj['reason'][:200]})")
             elif tag == "hyp-challenge-build" and not obj["ok"]:
                 lines.append(f"· hypotheses: the Challenge module {obj['module']} did not build (its output is in "
                              f"the job's side log {SIDE_LOG}, outside the sealed log)")
@@ -265,7 +282,9 @@ def facts(text: str | None) -> dict:
     """The section of a sealed verify log as the facts the ledger reads: {ok, why} and, when ok, `decls`
     {theorem: hyp-decl object}, `missing` (decls not in the build), `challenge` {theorem: [hyp-challenge
     objects]}, `corollaries` {(corollary, of): [drops as a frozenset, ...]}, `proofs` {(proof, proves)},
-    `witnesses` {(witness, of)}, `skips` {theorem: reason}, `decl_error` and `challenge_error` (the first
+    `witnesses` {(witness, of)}, `nested` {theorem: nested-hyp binders} and `nested_challenge` {theorem: {config:
+    binders}} (empty for a log written before those lines), `skips` {theorem: reason} (corollary search not run),
+    `witness_skips` {theorem: reason} (witness search ran out of heartbeats), `decl_error` and `challenge_error` (the first
     hyp-error message of each part, else None), `builds_failed` [module] and `configs` (hyp-done's list: empty
     when the Challenge part did not run). Not ok (`why` says which): no log, no section, or a section the
     write-time check would refuse."""
@@ -279,8 +298,9 @@ def facts(text: str | None) -> dict:
         first = sec["problems"][0] if sec["problems"] else "no final `hyp-done:` line"
         return {"ok": False, "why": f"the {FORMAT} section of the sealed verify log is incomplete ({first})"}
     fx: dict = {"ok": True, "why": None, "decls": {}, "missing": set(), "challenge": {}, "corollaries": {},
-                "proofs": set(), "witnesses": set(), "skips": {}, "decl_error": None, "challenge_error": None,
-                "builds_failed": [], "configs": list(sec["done"]["configs"])}
+                "proofs": set(), "witnesses": set(), "skips": {}, "witness_skips": {}, "decl_error": None, "challenge_error": None,
+                "builds_failed": [], "configs": list(sec["done"]["configs"]),
+                "nested": {}, "nested_challenge": {}}
     for tag, o in sec["records"]:
         if tag == "hyp-decl":
             fx["decls"][o["theorem"]] = o
@@ -295,9 +315,14 @@ def facts(text: str | None) -> dict:
         elif tag == "hyp-witness":
             fx["witnesses"].add((o["witness"], o["of"]))
         elif tag == "hyp-skip":
-            fx["skips"].setdefault(o["theorem"], o["reason"])
+            key = "witness_skips" if o["reason"].startswith(WITNESS_SKIP) else "skips"
+            fx[key].setdefault(o["theorem"], o["reason"])
         elif tag == "hyp-error":
             fx[f"{o['phase']}_error"] = fx[f"{o['phase']}_error"] or o["message"]
+        elif tag == "nested-hyp":
+            fx["nested"][o["theorem"]] = o["binders"]
+        elif tag == "nested-hyp-challenge":
+            fx["nested_challenge"].setdefault(o["theorem"], {})[o["config"]] = o["binders"]
         elif tag == "hyp-challenge-build" and not o["ok"]:
             fx["builds_failed"].append(o["module"])
     return fx
@@ -314,15 +339,29 @@ def _challenge_problem(fx: dict) -> str | None:
     return None
 
 
-def _binder_problems(obj: dict, hyps: list[str], where: str) -> tuple[list[str], list[str]]:
+def _binder_problems(obj: dict, hyps: list[str], where: str,
+                     nested: list[dict] | None = None) -> tuple[list[str], list[str]]:
     """(not-in-type, inadmissible) details for the listed hypotheses against one hyp-decl/hyp-challenge object:
     every binder headed by a listed name must be explicit, at least one must exist, and its head must be a def
-    or an inductive Prop."""
+    or an inductive Prop. `nested`: the object's nested-hyp binders (None: not read); a listed name that heads
+    no outer binder but heads one of those (under an `∃` or in an `∧` of the conclusion) is in the type. The
+    corollary rule cannot discharge it, so the claim stays conditional: the honest status."""
     absent, bad = [], []
     for h in hyps:
         bs = [b for b in obj["binders"] if b["head"] == h]
+        inner = [b for b in nested or () if b["head"] == h]
+        if not bs and inner:
+            if inner[0]["kind"] not in ADMISSIBLE_KINDS:
+                bad.append(f"{h} is a{'n' if inner[0]['kind'][:1] in 'aeiou' else ''} {inner[0]['kind']}, not a "
+                           f"def or an inductive Prop (in {where})")
+            continue
         if not bs:
-            absent.append(f"{h} is not the head of a hypothesis binder of {where}")
+            near = sorted({b["head"] for b in obj["binders"] if b["head"].endswith("." + h)})
+            absent.append(f"{h} is not the head of a hypothesis binder of {where}"
+                          + ("" if nested is None else ", nor of one nested under an ∃ or an ∧ of its conclusion") + (
+                f"; {near[0]} ends in {h}, but nothing checks that a copy under another name is {h}: keep the "
+                f"copy's name and change only its module, so the comparator compares the two (docs/comparator.md, "
+                f"Private helpers and copied references)" if near else ""))
         elif not all(b["explicit"] for b in bs):
             absent.append(f"{h} is a binder of {where}, but not an explicit one (positions "
                           f"{[b['i'] for b in bs if not b['explicit']]})")
@@ -394,7 +433,7 @@ def evaluate(claims: list[dict], fx: dict, *, stage: str, bound: str | None, com
                 s["unchecked"].append(f"{decl} is not in the probe's decl facts"
                                       + (" (not in the built environment)" if decl in fx["missing"] else ""))
             else:
-                absent, bad = _binder_problems(fx["decls"][decl], hyps, decl)
+                absent, bad = _binder_problems(fx["decls"][decl], hyps, decl, fx["nested"].get(decl))
                 s["diags"] += [("hypothesis-not-in-type", d) for d in absent]
                 s["diags"] += [("hypothesis-inadmissible", d) for d in bad]
                 if c.get("witness") is not None and fx["decls"][decl]["data_binders"] == 0:
@@ -414,7 +453,8 @@ def evaluate(claims: list[dict], fx: dict, *, stage: str, bound: str | None, com
                 s["unchecked"].append(f"the Challenge theorem {n} is not in the probe's Challenge facts")
             elif n:
                 for obj in fx["challenge"][n]:
-                    absent, _bad = _binder_problems(obj, hyps, f"the Challenge theorem {n} ({obj['config']})")
+                    absent, _bad = _binder_problems(obj, hyps, f"the Challenge theorem {n} ({obj['config']})",
+                                                    fx["nested_challenge"].get(n, {}).get(obj["config"]))
                     s["diags"] += [("hypothesis-not-in-type", d) for d in absent if
                                    ("hypothesis-not-in-type", d) not in s["diags"]]
         d = c.get("discharges")
@@ -481,6 +521,9 @@ def evaluate(claims: list[dict], fx: dict, *, stage: str, bound: str | None, com
                 witness_state[cid] = "mismatch"
             elif (wn, n) in fx["witnesses"]:
                 witness_state[cid] = "checked"
+            elif n in fx["witness_skips"]:
+                witness_state[cid] = "unchecked"
+                s["unchecked"].append(f"the witness search for {n} was not completed ({fx['witness_skips'][n][:160]})")
             elif wn not in fx["challenge"] or n not in fx["challenge"]:
                 witness_state[cid] = "unchecked"
                 s["unchecked"].append(f"the Challenge theorem {wn if wn not in fx['challenge'] else n} is not in "
@@ -662,7 +705,7 @@ def job_sh() -> str:
             "    # shellcheck disable=SC2086 # one word per module and per name\n"
             "    ${RUN:-} env LEAN_PATH=\"$3\" lean --run \"$dir/HypProbe.lean\" decl $mods -- $names >\"$part\" "
             "2>\"$err\" || rc=$?\n"
-            "    if [ \"$rc\" = 0 ]; then grep -E '^hyp-[a-z-]+: ' \"$part\" >>\"$out\" || true\n"
+            "    if [ \"$rc\" = 0 ]; then grep -E '^(hyp-[a-z-]+|nested-hyp|nested-hyp-challenge): ' \"$part\" >>\"$out\" || true\n"
             "    else hyp_error \"$out\" decl \"$rc\" \"$part\" \"$err\"; fi\n"
             "  fi\n"
             "  if grep -Eq '^[[:blank:]-]+(hypotheses|discharges|witness):' claims.yaml; then\n"
@@ -688,7 +731,7 @@ def job_sh() -> str:
             "          # shellcheck disable=SC2086 # one word per configuration\n"
             "          ${RUN:-} env LEAN_PATH=\"$3\" lean --run \"$dir/HypProbe.lean\" challenge $cfgs >\"$part\" "
             "2>\"$err\" || rc=$?\n"
-            "          if [ \"$rc\" = 0 ]; then grep -E '^hyp-[a-z-]+: ' \"$part\" >>\"$out\" || true\n"
+            "          if [ \"$rc\" = 0 ]; then grep -E '^(hyp-[a-z-]+|nested-hyp|nested-hyp-challenge): ' \"$part\" >>\"$out\" || true\n"
             "          else hyp_error \"$out\" challenge \"$rc\" \"$part\" \"$err\"; fi\n"
             "        else\n"
             "          echo \"hyp-error: {\\\"phase\\\":\\\"challenge\\\",\\\"message\\\":\\\"a Challenge module did "

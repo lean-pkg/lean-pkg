@@ -79,12 +79,36 @@ On shared machines, warm the cache once (`lake exe cache get`) before running
 several builds, never let a cold `lake update` build Mathlib from source, and
 check free disk before a campaign: each warm build tree is several GiB.
 
+### Comparator tier
+
+A gate that passes certifies the build (no `sorry`, the axiom audit), not each
+claim. Run `lean-pkg claims ledger NAME` with every gate: claims it lists as
+`no-comparator-receipt` are open whatever the gate says. A companion with
+hundreds of claims is usually a minutes-long comparator run, not a project.
+
+1. `lean-pkg comparator config --from-claims NAME --dry-run`, then without
+   `--dry-run`. Read the `needs_restatement` list: those statements mention a
+   project definition, and a Challenge cannot import the project.
+2. Copy those definitions into a Challenge-side module from the source text,
+   never from the pretty-printer (see `lean-fidelity-audit-taxonomy`, printed
+   statement drift). How the copy is named decides what is checked:
+   [`docs/comparator.md`](../../docs/comparator.md), "Private helpers and
+   copied references".
+3. If a copy is renamed, nothing in lean-pkg checks that it is the original.
+   Check each Challenge type against the claimed declaration's type as an
+   `Expr` in the built environment, plant one mutation in a copy and confirm
+   the check fails, then revert.
+4. Cut the comparator receipt and the lower-tier receipt at one commit with
+   nothing edited between them, regate with both, and read the ledger again.
+
 ## Anti-patterns
 
 - An implication whose hypothesis is the open target, counted as progress.
 - A definition copied from the final displayed formula, counted as a proof.
 - Inheriting an old pin because a cache happened to exist.
 - Retrying tactics on a statement that is false.
+- Calling a companion closed because the gate passed while `claims ledger`
+  still lists open claims.
 
 ## Verification
 
@@ -98,4 +122,6 @@ see the skills linked from [the index](../README.md).
 
 Learned from: several paper companions where early seams caught sign and
 quantifier errors cheaply, and where formalizing missing foundations would
-have displaced the research goal, May to October 2026.
+have displaced the research goal, May to October 2026; and companions whose
+gate passed with over a hundred claims still open until the comparator tier
+ran, November 2026.

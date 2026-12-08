@@ -320,6 +320,7 @@ def ledger_for(pkg: dict, stage: str = "promote") -> dict:
                     changed = True
     if keyed:
         _inherit(rows, by_id, closes)
+        _sources(rows, claims)
     for r in rows:
         if r["claim_status"] in OUT_OF_SCOPE_STATUSES and not r["judged_internal"]:
             r["status"] = "out-of-scope"
@@ -417,7 +418,26 @@ def _conditional(claims: list[dict], rows: list[dict], pkg: dict, repo, bound, s
         # proposal 0003: an edge to a conditional claim is stale when Lean proved this claim unconditionally
         decl = fx["decls"].get(r["decl"]) if fx.get("ok") else None
         r["stale_edge"] = bool(not own and decl is not None and not decl["binders"]
+                               and not fx["nested"].get(r["decl"])
                                and stage == "promote" and not comp_diags and credited.get(r["id"]))
+
+
+def _sources(rows: list[dict], claims: list[dict]) -> None:
+    """hypothesis_sources: each hypothesis row of a claim gets `source` {kind, cite} from the claim that lists it
+    (the `via` claim for an inherited one), only when declared, so other ledgers keep their digest."""
+    srcs = {str(c.get("id")): c.get("hypothesis_sources") for c in claims
+            if isinstance(c.get("hypothesis_sources"), dict)}
+    for r in rows:
+        for h in r.get("hypotheses") or []:
+            s = (srcs.get(h.get("via") or r["id"]) or {}).get(h["decl"])
+            if isinstance(s, dict):
+                h["source"] = {"kind": s.get("kind"), "cite": s.get("cite")}
+
+
+def imported_only(r: dict) -> bool:
+    """A conditional ledger row whose outstanding hypotheses are all imported published results."""
+    left = [h for h in r.get("hypotheses") or [] if h["state"] == "open"]
+    return bool(left) and all((h.get("source") or {}).get("kind") == "imported" for h in left)
 
 
 def _inherit(rows: list[dict], by_id: dict, closes) -> None:
@@ -541,11 +561,14 @@ def ledger_lines(led: dict) -> list[str]:
         basis = " [corrected statement]" if r.get("statement_basis") == "corrected" else ""
         tag = "" if r["required"] else (" [internal, judged by the comparator]" if r.get("judged_internal")
                                         else f" [{r['claim_status']}]")
-        out.append(f"  {r['status']:<12} {r['id']} ({r['decl']})" + tag + basis)
+        imp = " [imported]" if r["status"] == "conditional" and imported_only(r) else ""
+        out.append(f"  {r['status']:<12} {r['id']} ({r['decl']})" + tag + basis + imp)
         out += [f"      {d['code']}: {d['detail']}" for d in r["diagnostics"]]
         for h in r.get("hypotheses") or []:
             how = (f"discharged (proof {h['by']['proof']}, corollary {h['by']['corollary']})"
                    if h["state"] == "discharged" else "outstanding" + (f" via {h['via']}" if h.get("via") else ""))
+            if h.get("source"):
+                how += f"; {h['source']['kind']}: {h['source']['cite']}"
             out.append(f"      hypothesis {h['decl']}: {how}")
         if r.get("witness"):
             out.append(f"      witness {r['witness']['claim']}: {r['witness']['state']}")
