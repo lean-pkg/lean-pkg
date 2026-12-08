@@ -334,7 +334,7 @@ other package each one is byte for byte what it was
 - **`coverage check`** (stage H5, open question 7): a warning, never an
   error, for an assumption a mapped theorem takes that neither its claim's
   `hypotheses` nor its row's inputs name, when the gate receipt's sealed log
-  shows its head is a `Prop` `def` of the package; `receipt check`'s
+  shows its head is a `Prop` `def` or an inductive `Prop` of the package; `receipt check`'s
   `coverage` check carries the first one
   ([page.md](page.md#unlisted-assumptions)). This one fires for a package
   that does not use the keys too, but only when its sealed log has the

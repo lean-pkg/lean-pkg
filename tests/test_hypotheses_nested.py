@@ -113,3 +113,17 @@ def test_an_unlisted_nested_package_input_warns_with_its_path(lp, env, capsys, m
     w = [x for x in data["warnings"] if "open question 7" in x]
     assert rc == 0 and len(w) == 1, data["warnings"]
     assert "takes the assumption Hyp.A nested in its statement (at exists>#1), a Prop def of the package" in w[0]
+
+
+def test_an_unlisted_nested_inductive_input_warns(lp, env, capsys, monkeypatch):
+    from lean_pkg import gate as gate_mod
+
+    from .test_conditional_closeout import _beta, _check
+    _beta(env, monkeypatch, binders=[])
+    text = hyp_log(decls={"Demo.foo_le_bar": ()}, challenge={}, configs=(), facts=[],
+                   extra=[nested_line("Demo.foo_le_bar", nb("and.2>#3", "Hyp.A", kind="inductive"))])
+    monkeypatch.setattr(gate_mod, "sealed_log_text", lambda repo, rec, rel: text)
+    rc, _text, data = _check(lp, env, capsys)
+    w = [x for x in data["warnings"] if "open question 7" in x]
+    assert rc == 0 and len(w) == 1, data["warnings"]
+    assert "takes the assumption Hyp.A nested in its statement (at and.2>#3), an inductive Prop of the package" in w[0]

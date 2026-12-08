@@ -1,0 +1,23 @@
+# Curated upgrade record (schema lean-pkg-upgrade-record/1) for the next release, kept current as pull
+# requests merge after 0.33.0. Same keys as 0.33.0.yaml; the human page is docs/upgrades/0.34.0.md.
+# The name 0.34.0 is provisional (RELEASING.md, "The record's provisional name"): make cut-release
+# renames both files to the version it cuts, which make release-version prints.
+schema: lean-pkg-upgrade-record/1
+version: 0.34.0
+changes:
+  - pr: 492
+    id: unlisted-assumption-inductive-props
+    kind: behavior
+    area: coverage check, receipt check
+    summary: >-
+      coverage check's unlisted-assumption warning (proposal 0003, open question 7) named only a binder headed by a
+      Prop def of the package; it now also names one headed by an inductive Prop of the package (a structure or
+      class in Prop), outer or nested, since a listed hypothesis may be either kind (hypotheses.ADMISSIBLE_KINDS).
+      The warning says "an inductive Prop of the package" for such a head. A head from a dependency, a theorem or
+      an axiom, a library coverage and a claim no row names still give no warning; the exit code never changes.
+    action: >-
+      Nothing required. If the new warning fires, list the input under the claim's hypotheses and name it in the
+      row's inputs (class inputs-supplied), or leave it, knowing the ledger calls the claim verified. receipt
+      check's coverage detail may now carry such a warning.
+    breaking: false
+    changelog: Changed
