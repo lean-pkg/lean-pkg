@@ -81,10 +81,15 @@ def test_no_warning_for_a_head_outside_the_package(lp, env, capsys, monkeypatch)
     assert rc == 0 and not [x for x in data["warnings"] if "open question 7" in x]
 
 
-def test_no_warning_for_a_head_that_is_not_a_def(lp, env, capsys, monkeypatch):
-    _beta(env, monkeypatch, binders=[binder(0, "Hyp.A", kind="inductive"), binder(1, "Hyp.B", kind="theorem")])
+def test_an_inductive_prop_head_warns_and_a_theorem_head_does_not(lp, env, capsys, monkeypatch):
+    # A named input written as `structure Hyp.A ... : Prop` is an inductive Prop, a kind the hypotheses check
+    # admits (hypotheses.ADMISSIBLE_KINDS), so leaving it unlisted is warned about as for a Prop def.
+    _beta(env, monkeypatch, binders=[binder(0, "Hyp.A", kind="inductive"), binder(1, "Hyp.B", kind="theorem"),
+                                     binder(2, "Hyp.C", kind="axiom")])
     rc, _text, data = _check(lp, env, capsys)
-    assert rc == 0 and not [x for x in data["warnings"] if "open question 7" in x]
+    w = [x for x in data["warnings"] if "open question 7" in x]
+    assert rc == 0 and len(w) == 1, data["warnings"]
+    assert "takes the assumption Hyp.A, an inductive Prop of the package (Demo.Statements), that neither" in w[0]
 
 
 def test_no_warning_without_a_readable_sealed_log(lp, env, capsys, monkeypatch):

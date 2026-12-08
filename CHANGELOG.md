@@ -9,6 +9,16 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+### Changed
+
+- `coverage check`'s unlisted-assumption warning (proposal 0003, open
+  question 7) also names a binder headed by an inductive `Prop` of the
+  package, such as a `structure ... : Prop`, outer or nested, as it named a
+  `Prop` `def` (#492): those are the two kinds a listed hypothesis may be.
+  A field report: a package whose named inputs are structures got no
+  warning for an input that no claim listed. The warning says "an
+  inductive Prop of the package"; it never changes an exit code.
+
 ## [0.33.0] - 2026-12-07
 
 ### Added
