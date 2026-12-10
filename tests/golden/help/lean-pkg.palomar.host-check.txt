@@ -1,0 +1,5 @@
+usage: lean-pkg palomar host-check [-h] [--json]
+
+options:
+  -h, --help  show this help message and exit
+  --json      machine-readable JSON on stdout

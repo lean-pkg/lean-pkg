@@ -22,6 +22,20 @@ changes:
       declare.
     breaking: false
     changelog: Added
+  - pr: 476
+    id: palomar-host-check
+    kind: command
+    area: palomar host-check
+    summary: >-
+      New lean-pkg palomar host-check [--json]: read-only and offline, one ok/gap line each for what the execute
+      stage of Palomar's verifier needs (bubblewrap at the pinned 0.12.0, user namespaces without the AppArmor
+      restriction, meson, ninja, pkg-config and the libcap headers, passwordless sudo, cgroup v2 delegation of
+      memory and pids); exit 0 ready, 1 with gaps, naming Palomar's reusable workflow as the route that needs
+      none of them.
+    action: >-
+      Nothing required. Run it before trying Palomar's execute stage on a lab host.
+    breaking: false
+    changelog: Added
   - pr: 492
     id: unlisted-assumption-inductive-props
     kind: behavior

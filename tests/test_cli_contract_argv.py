@@ -172,6 +172,8 @@ ARGV_TABLE: list[tuple[list[str], str, bool, bool, bool]] = [
      "palomar verify", False, False, False),                                           # writes outside the repo only
     (["palomar", "verify", "demo", "--pipeline-commit", "7877721fb1fda0cbde516be36597821dffcf0968", "--authorization", "a", "--rev", "HEAD",
       "--config", "c.json", "--repo", "o/r", "--out", "d", "--python", "p", "--json"], "palomar verify", False, False, False),
+    (["palomar", "host-check"], "palomar host-check", False, False, False),               # read-only, offline
+    (["palomar", "host-check", "--json"], "palomar host-check", False, False, False),
     (["palomar", "port-modules", "demo"], "palomar port-modules", False, False, False),   # dry run by default
     (["palomar", "port-modules", "demo", "--dry-run"], "palomar port-modules", False, False, False),
     (["palomar", "port-modules", "demo", "--write"], "palomar port-modules", False, False, False),  # .lean files only
