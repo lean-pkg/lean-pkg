@@ -1,14 +1,17 @@
 usage: lean-pkg palomar [-h] [--json] [--commit] [--push] [--no-commit]
-                        {prepare,check,host-check,port-modules} ...
+                        {prepare,check,verify,host-check,port-modules} ...
 
 positional arguments:
-  {prepare,check,host-check,port-modules}
+  {prepare,check,verify,host-check,port-modules}
     prepare             build the submission bundle (formalization.yaml, comparator configs,
                         receipts, README.txt, MANIFEST.sha256); event palomar-prepared
     check               read-only (offline unless --rules-status): every gap to Palomar's
                         mechanical rules at one commit (module headers, toolchain floor,
                         comparator configs, formalization.yaml, licence, repository); exit 0 ready
                         / 1 gaps
+    verify              network: run Palomar's own verifier (scripts/verify_submission.py prepare,
+                        at --pipeline-commit) on the package's commit, after checking the commit
+                        is on its public GitHub repository; exit 0 ready / 1 not
     host-check          read-only, offline: can this host run the execute stage of Palomar's
                         verifier (pinned bubblewrap, user namespaces, build tools, passwordless
                         sudo, cgroup delegation); exit 0 ready / 1 gaps

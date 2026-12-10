@@ -45,9 +45,10 @@ PACKAGE AUTHOR: evidence, publication, the catalog
                  (Jekyll, MkDocs or a static site served as committed)
   formalization  formalization.yaml (v0.4, what Palomar reads): render it from the registry and
                  the repo at HEAD; anchor the companion to one arXiv version
-  palomar        Palomar: prepare (build a submission bundle), check (read-only readiness), host-
-                 check (the execute stage's host prerequisites), port-modules (plan or write the
-                 module-system port); no network
+  palomar        Palomar: prepare (build a submission bundle), check (read-only readiness), verify
+                 (run Palomar's own intake; network), host-check (the execute stage's host
+                 prerequisites), port-modules (plan or write the module-system port); no network
+                 except verify
   reservoir      Reservoir: check (read-only listing criteria)
   blueprint      blueprint: check (\lean{} names with checkdecls)
   public-safety  read-only: scan the package's tree and git history for private patterns (exit 1

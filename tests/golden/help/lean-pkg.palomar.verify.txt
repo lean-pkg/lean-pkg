@@ -1,0 +1,23 @@
+usage: lean-pkg palomar verify [-h] --pipeline-commit SHA --authorization LABEL [--rev REV]
+                               [--config PATH] [--repo DIR] [--out DIR] [--python PY] [--json]
+                               name
+
+positional arguments:
+  name
+
+options:
+  -h, --help            show this help message and exit
+  --pipeline-commit SHA
+                        the full PalomarSubmission commit whose verifier runs (no default)
+  --authorization LABEL
+                        options.authorization_relationship: the submitter's declaration, one of
+                        AUTHORIZATION_RELATIONSHIPS in scripts/submission_contract.py (no default)
+  --rev REV             the commit (default: as palomar check: the gate-bound commit, else HEAD)
+  --config PATH         the submission's comparator configuration (default: the record's
+                        palomar_config)
+  --repo DIR            read the commit from this checkout instead of the registered one (as
+                        palomar check)
+  --out DIR             where the event, work directory and report go (must not exist; default
+                        under ~/.local/state/lean-pkg/palomar-verify/)
+  --python PY           a Python 3.11 (default: python3.11 on PATH, else a uv-managed 3.11)
+  --json                machine-readable JSON on stdout

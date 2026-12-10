@@ -508,6 +508,7 @@ that reads the message from stdin.
 lean-pkg publish my-proof                    # read-only checklist from verified-private to listed
 lean-pkg reservoir check my-proof            # would Reservoir list it? exit 0 eligible, 1 not
 lean-pkg palomar check my-proof              # read-only: every gap to Palomar's rules; exit 0 ready, 1 gaps
+lean-pkg palomar verify my-proof --pipeline-commit SHA --authorization LABEL   # network: Palomar's own intake
 lean-pkg palomar port-modules my-proof       # dry run: the module-system port as a diff; --write applies it
 lean-pkg palomar prepare my-proof --dry-run  # the submission bundle; nothing is sent
 lean-pkg record my-proof palomar-submitted --field KEY=VALUE   # each external step, its required fields
@@ -525,6 +526,31 @@ the repository, and porting to the module system (`module`, `public import`,
 to need `@[expose]`) and `--write` applies it to a clean tree, uncommitted. `gate --check` (for a package
 aiming at Palomar) and `publish --dry-run` print a `palomar:` warning with the gap count. The rules,
 their source and their date: [FAQ](faq.md#palomar-readiness).
+
+`palomar check` predicts from a pinned subset of Palomar's rules. Before
+registering, `palomar verify` asks Palomar itself. It:
+
+1. asks GitHub, not local remote-tracking refs, that the commit is on a
+   branch of the package's public repository (a commit pushed only to a
+   private mirror is refused);
+2. runs Palomar's intake, `scripts/verify_submission.py prepare`, at the
+   PalomarSubmission commit you name (`--pipeline-commit`, the full SHA),
+   with that commit's hash-pinned Python requirements in a Python 3.11
+   venv and licensee from its Ruby bundle;
+3. reports the verdict of the report it writes (`prepare` exits 0 on every
+   path): READY only for `status: pending`, `stage: prepared` and no error.
+
+`--authorization` is the `authorization_relationship` you declare, one of
+the labels in PalomarSubmission's `scripts/submission_contract.py`; there is
+no default. The clone, venv and bundle are cached per pipeline commit under
+`~/.cache/lean-pkg/palomar/`. Each run's event file and report go outside the
+repository, under `~/.local/state/lean-pkg/palomar-verify/` (`--out DIR`), so
+recording a preflight never changes the commit you then register. Needs
+Python 3.11 (Palomar's `requirements.txt` pins the cp311 wheels by hash),
+Ruby, and the bundler version the lockfile names: when it is missing, the
+refusal names the `gem install --user-install` line, and lean-pkg installs
+nothing. The `execute` stage is not run: it needs the bubblewrap release
+Palomar pins, which `lean-pkg palomar host-check` checks for.
 
 ## Add an entry to the index
 

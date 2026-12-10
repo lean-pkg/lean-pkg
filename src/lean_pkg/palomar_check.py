@@ -1024,7 +1024,8 @@ def repository_gaps(pkg: dict, tree: Tree) -> list[dict]:
     if p.returncode != 0 or not p.stdout.strip():
         gaps.append(_gap("commit.not_pushed", "warn",
                          f"commit {tree.commit[:12]} is in no remote-tracking branch (local refs; nothing fetched)",
-                         "push it; Palomar pins a commit of the public repository"))
+                         "push it; Palomar pins a commit of the public repository (`lean-pkg palomar verify` "
+                         "asks GitHub itself, not local refs)"))
     return gaps
 
 

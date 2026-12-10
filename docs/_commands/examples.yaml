@@ -660,13 +660,30 @@ lean-pkg palomar check:
               fix: lean-pkg update my-proof --license-spdx ID
         ...
         WARN  commit.not_pushed: commit 9f18d4268b03 is in no remote-tracking branch (local refs; nothing fetched)
-              fix: push it; Palomar pins a commit of the public repository
+              fix: push it; Palomar pins a commit of the public repository (`lean-pkg palomar verify` asks GitHub itself, not local refs)
       rules: PalomarSubmission@d4e41c1d5b0d (committed 2026-10-05, read 2026-10-16); toolchain minimum v4.35.0-rc2; 3 .lean file(s), 0 without a module header
       ...
       my-proof: Palomar check at 9f18d4268b03: NOT READY — 5 gap(s): 3 error, 2 warn
   - cmd: lean-pkg palomar check my-proof --rev HEAD --config comparator.json --json
     say: Judge HEAD and only the named comparator configuration, with each gap as JSON {code, severity, paths, detail, fix}.
 
+lean-pkg palomar verify:
+  - cmd: lean-pkg palomar verify my-proof --pipeline-commit 7877721fb1fda0cbde516be36597821dffcf0968 --authorization "I am a responsible author or maintainer" --config comparator/config-palomar.json
+    say: Ask GitHub that the gate-bound commit is on a branch of the package's public repository, then run Palomar's own intake (scripts/verify_submission.py prepare at that PalomarSubmission commit, in a Python 3.11 venv with its hash-pinned requirements and licensee from its bundle) and report the verdict of the report it writes. The authorization label is your declaration; there is no default.
+    output: |
+      my-proof: Palomar verifier prepare at 4cfdbb380ab3 (comparator/config-palomar.json), PalomarSubmission 7877721fb1fd
+        pushed: ok: on branch main of https://github.com/OWNER/my-proof
+        python 3.11.13; prepare exit 0 (it exits 0 on every path: the report decides)
+        report: status pending, stage prepared, 0 error(s), 0 warning(s)
+        record: ~/.local/state/lean-pkg/palomar-verify/my-proof-4cfdbb380ab3-20261205T180000Z (report sha256 7ece2cdd691c...)
+        not run: execute (the pinned bubblewrap sandbox; see `lean-pkg palomar host-check`)
+      READY: Palomar's prepare stage passed (status pending, stage prepared, no error)
+  - cmd: lean-pkg palomar verify my-proof --rev HEAD --pipeline-commit 7877721fb1fda0cbde516be36597821dffcf0968 --authorization "I am a responsible author or maintainer"
+    say: A commit that is not on the public repository is refused before anything is set up, naming the branches asked.
+    output: |
+      my-proof: Palomar verifier prepare at bbc5d5bba32f (comparator/config-palomar.json), PalomarSubmission 7877721fb1fd
+        pushed: FAIL: commit bbc5d5bba32f is on no branch of https://github.com/OWNER/my-proof (asked GitHub: main, palomar/challenge-draft); Palomar clones the commit from there
+      NOT READY: prepare was not run
 lean-pkg palomar port-modules:
   - cmd: lean-pkg palomar port-modules my-proof
     say: A dry run (the default) of the port to Lean's module system that Palomar requires; prints per file the edits (`module` header, `public import`, `public section` ... `end`), the review items and a unified diff, and writes nothing.
