@@ -5,6 +5,23 @@
 schema: lean-pkg-upgrade-record/1
 version: 0.34.0
 changes:
+  - pr: 493
+    id: systemd-host-label
+    kind: command
+    area: receipt systemd
+    summary: >-
+      New lean-pkg receipt systemd --host-label LABEL: names the host LABEL in job_id, the names of the receipt,
+      the redacted log and the properties file, that file's Hostname= line, the README entry and the output,
+      instead of the hashed label (h- + 12 hex), which anyone who knows the host's name can recompute and which
+      is the same in every package. Works with --run, --properties-file and a live unit; an interrupted run's
+      recovery command repeats it. A LABEL holding the host's name is refused, with --run before the unit is
+      created. Without the option nothing changes.
+    action: >-
+      Nothing required. For a package that becomes public, pass the same --host-label to receipt comparator and
+      receipt systemd. A lower-tier receipt already written can be collected again from the kept log, stdout,
+      stderr and unit properties (--properties-file), without a build; it then has no producer key.
+    breaking: false
+    changelog: Added
   - pr: 478
     id: palomar-verify
     kind: command

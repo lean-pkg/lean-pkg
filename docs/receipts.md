@@ -1601,7 +1601,7 @@ required, so a capture made with an older, shorter list stays valid.
 | `MemoryMax`, `MemorySwapMax`, `CPUQuotaPerSecUSec`, `RuntimeMaxUSec` | the caps the unit ran under | recorded (named when a cap stopped the run) |
 | `OOMPolicy` | `stop` for a `--run` unit | recorded |
 | `RemainAfterExit` | `yes` for a `--run` unit: the mode that kept the finished unit loaded for capture | recorded (from 0.13.0; `--json` `unit.remain_after_exit`) |
-| `Hostname` | not a systemd property: the host the unit ran on, appended to the capture | required; written only as its label |
+| `Hostname` | not a systemd property: the host the unit ran on, appended to the capture | required; written only as its label (`--host-label`, else the hashed one) |
 
 `MainPID` is deliberately not exported: once the main process has exited,
 systemd reports `MainPID=0`, and a process ID is host-local and recycled,
@@ -1620,7 +1620,10 @@ clears it.
 `h-` and the first 12 hex digits of the SHA-256 of the lower-cased host
 name: distinct hosts stay distinct and anyone who knows the name can
 recompute the label, but the name itself (often a user or site identifier,
-which the scan blocks) is never written. The receipt, the redacted log
+which the scan blocks) is never written. The hashed label is the same in
+every package, so it links a machine's receipts to each other;
+`--host-label LABEL` replaces it
+([below](#choosing-the-host-label---host-label)). The receipt, the redacted log
 and `<commit12>-<slug>-unit.properties` (the recognised properties only,
 in a fixed order, the host last, as its label) go to `.lean-receipts/`, where `<slug>`
 is the job_id as `gate` names the stored file (`:` and `@` become `-`).
@@ -1629,6 +1632,33 @@ ignores, beside the seal keys. The README entry's first lines name the
 unit, the invocation, the host, the result, the runtime, CPU time, memory
 peak and the caps, and a `- Unit properties:` line names the file and its
 SHA-256.
+
+### Choosing the host label (`--host-label`)
+
+For a package that becomes public, `--host-label LABEL` (for example
+`workstation`) names the host LABEL in place of the hashed label: in
+`job_id`, in the names of the receipt, the redacted log and the properties
+file, in that file's `Hostname=` line, in the README entry and in the
+output. LABEL is 1 to 64 letters, digits, `.`, `_` or `-`, starting and
+ending with a letter or digit. One that holds the host's name (the full
+name or its first DNS label, any case) is refused: with `--run` before the
+unit is created, with `--properties-file` against the `Hostname=` line as
+well. Without the option nothing changes. The raw capture
+(`<log>.unit.properties`) keeps the real name, so do not commit it.
+`lean-pkg receipt comparator` has the same option ([Host policy](comparator.md#host-policy));
+`lean-pkg verify` passes it to neither step.
+
+A receipt already written under the hashed label need not be built again if
+the unit's files were kept: collect the same run again with the saved
+properties, in a checkout that does not hold the old receipt.
+
+```bash
+lean-pkg receipt systemd --unit audit-gate --receipt-commit <sha> --log verify.log \
+  --stdout unit.out --stderr unit.err --properties-file verify.log.unit.properties --host-label workstation
+```
+
+Such a receipt has no `producer` key: only the lean-pkg that started the
+run (`--run`) can say that it stayed unchanged until collection.
 
 **The producer (`--run`).** A `--run` lives as long as the verification,
 hours for a large package, and writes the receipt only at the end. Before

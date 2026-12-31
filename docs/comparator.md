@@ -2597,6 +2597,7 @@ holds the host's label instead, recorded as `host_label`:
   (`printf %s "$(hostname)" | tr A-Z a-z | sha256sum | cut -c1-12`);
 - or the label given with `--host-label LABEL` (or
   `COMPARATOR_RECEIPT_HOST_LABEL`), for example `my-workstation`.
+  `lean-pkg receipt systemd` has the same option; give both the same label.
 
 **Receipts written before host labels** (lean-pkg 0.10.0 and earlier,
 without `--host-label`) name the host itself in `host`, `job_id` and
