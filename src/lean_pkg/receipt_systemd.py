@@ -1,7 +1,7 @@
 # lean-pkg receipt systemd -- a lower-tier receipt from a finished systemd --user service unit
 """`lean-pkg receipt systemd --unit U --log PATH --commit SHA [--properties-file F | --run [caps] -- CMD ...]
-[--stdout PATH] [--stderr PATH] [--checker TEXT] [--repo DIR] [--redact REGEX ...] [--out PATH]
-[--append-readme ...] [--json]` (alias `receipt local`): the local-executor counterpart of `receipt slurm`. A
+[--stdout PATH] [--stderr PATH] [--checker TEXT] [--repo DIR] [--redact REGEX ...] [--host-label LABEL]
+[--out PATH] [--append-readme ...] [--json]` (alias `receipt local`): the local-executor counterpart of `receipt slurm`. A
 verify script run in a capped `systemd-run --user` service unit becomes a lower-tier receipt in exactly the shape
 `gate --receipt` validates, through the same seal, field, redaction and public-safety pipeline
 (`receipt.produce`). It never reads or writes a registry.
@@ -56,8 +56,9 @@ axioms / checker / commit: lines, redaction and the public-safety scan.
 
 Output: job_id `systemd-user:<U>:<InvocationID>@<host label>`, the host label being `h-` and the first 12 hex
 digits of the SHA-256 of the lower-cased host name (`host_label`; the name itself is never written, and the
-public-safety scan blocks this host's name); beside the receipt `<c12>-<slug>.json` and redacted log, the
-normalised properties `<c12>-<slug>-unit.properties` (Hostname as its label; its SHA-256 in the additive receipt
+public-safety scan blocks this host's name), or the operator's --host-label LABEL, which replaces the hash
+everywhere it would be written and is refused when it holds the host's name; beside the receipt
+`<c12>-<slug>.json` and redacted log, the normalised properties `<c12>-<slug>-unit.properties` (Hostname as its label; its SHA-256 in the additive receipt
 key `unit_properties_sha256`, gate ignores it) and a README entry with Result, exit, runtime, CPU, memory peak and
 the caps. Built-in redactions: the checkout's absolute path -> `<repo>`, $HOME -> `<HOME>`, `/run/user/N/` ->
 `/run/user/<UID>/`, then every --redact.
@@ -127,6 +128,7 @@ def timespan_ok(value) -> bool:
     return parts > 0
 _UNIT_RE = re.compile(r"[A-Za-z0-9:_.@\\-]+")
 _HOST_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_LABEL_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?")    # --host-label: part of file names
 _TOOL_RE = re.compile(r"[A-Za-z0-9_.+][A-Za-z0-9_.+-]*")
 _OTHER_TYPE_RE = re.compile(r"\.(scope|socket|timer|target|mount|automount|path|slice|swap|device)$")
 
@@ -194,10 +196,25 @@ def host_label(name: str) -> str:
     return "h-" + hashlib.sha256(name.strip().lower().encode("utf-8")).hexdigest()[:12]
 
 
-def normalised(props: dict) -> bytes:
-    """The evidence file: the recognised properties in UNIT_PROPS order, then Hostname as its label."""
+def label_names_host(label: str, name: str) -> bool:
+    """Whether an operator's --host-label gives the host away: it is the host's name or that name's first DNS
+    label (any case), or holds one of 3 or more characters as a word (`lab-node7` on node7)."""
+    low = label.lower()
+    for tok in {name.strip().lower(), name.strip().lower().split(".")[0]} - {""}:
+        if low == tok or (len(tok) >= 3 and re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", low)):
+            return True
+    return False
+
+
+LABEL_NAMES_HOST = ("--host-label holds the name of the host (its full name or first DNS label); the receipt is "
+                    "published, so give a label that does not name the machine, e.g. `workstation`")
+
+
+def normalised(props: dict, label: str | None = None) -> bytes:
+    """The evidence file: the recognised properties in UNIT_PROPS order, then Hostname as its label (the
+    operator's --host-label when given, else the hashed one)."""
     keys = [k for k in UNIT_PROPS + (HOST_KEY,) if k in props]
-    return "".join(f"{k}={host_label(props[k]) if k == HOST_KEY else props[k]}\n" for k in keys).encode("utf-8")
+    return "".join(f"{k}={(label or host_label(props[k])) if k == HOST_KEY else props[k]}\n" for k in keys).encode("utf-8")
 
 
 def _int(value) -> int | None:
@@ -207,7 +224,7 @@ def _int(value) -> int | None:
         return None
 
 
-def check_unit(props: dict, unit: str) -> tuple[dict | None, list[str], list[str]]:
+def check_unit(props: dict, unit: str, label: str | None = None) -> tuple[dict | None, list[str], list[str]]:
     """(summary, refusals, checks): the unit is this one, terminal, and finished Result=success, exit 0."""
     refusals: list[str] = []
     ls = props.get("LoadState")
@@ -229,6 +246,8 @@ def check_unit(props: dict, unit: str) -> tuple[dict | None, list[str], list[str
                         f"the unit ran on (the host is part of job_id)")
     elif not _HOST_RE.fullmatch(host):
         refusals.append(f"unit properties: `{HOST_KEY}=` {host!r} is not a host name")
+    elif label and label_names_host(label, host):
+        refusals.append(LABEL_NAMES_HOST)
     active, subst = props["ActiveState"], props["SubState"]
     terminal = active in ("failed", "inactive") or (active == "active" and subst == "exited")
     code = CODES.get(props["ExecMainCode"])
@@ -265,7 +284,7 @@ def check_unit(props: dict, unit: str) -> tuple[dict | None, list[str], list[str
                "cpu_quota_per_sec": props.get("CPUQuotaPerSecUSec"), "runtime_max": props.get("RuntimeMaxUSec"),
                "remain_after_exit": props.get("RemainAfterExit")}
     if host and _HOST_RE.fullmatch(host):
-        summary["host"] = host_label(host)       # the name itself is never published
+        summary["host"] = label or host_label(host)       # the name itself is never published
     checks = []
     if not refusals:
         checks.append(f"✓ unit: {unit} invocation {inv[:12]}… on {summary['host']}: Result=success, exited 0")
@@ -473,6 +492,8 @@ def recovery_command(args, unit: str, repo: pathlib.Path, paths: dict, commit: s
         argv += ["--checker", args.checker]
     for rx in args.redact or []:
         argv += ["--redact", rx]
+    if args.host_label:
+        argv += ["--host-label", args.host_label]
     return " ".join(shlex.quote(a) for a in argv)
 
 
@@ -763,6 +784,13 @@ def cmd_receipt_systemd(args) -> int:
         props_out = pathlib.Path(args.properties_out or f"{paths['--log']}.unit.properties").expanduser()
         if props_out.exists() or props_out.is_symlink():
             raise core.UsageError(f"--properties-out {props_out.name}: already exists (remove it first)")
+    if args.host_label is not None:
+        if not _LABEL_RE.fullmatch(args.host_label):
+            raise core.UsageError("--host-label: 1 to 64 letters, digits, '.', '_' or '-', starting and ending "
+                                  "with a letter or digit (it is part of the receipt's file names)")
+        # Before anything runs; a --properties-file from another host is checked against its Hostname= too.
+        if label_names_host(args.host_label, socket.gethostname()):
+            raise core.UsageError(LABEL_NAMES_HOST)
     if args.properties_file is not None and not pathlib.Path(args.properties_file).expanduser().is_file():
         raise core.UsageError(f"--properties-file {args.properties_file}: no such file")
     extra = rc.common_usage(args)
@@ -833,7 +861,7 @@ def cmd_receipt_systemd(args) -> int:
     if text is not None:
         props, problems = parse_properties(text)
         refusals += problems
-        summary, problems, unit_checks = check_unit(props, unit)
+        summary, problems, unit_checks = check_unit(props, unit, args.host_label)
         refusals += problems
         checks += unit_checks
     json_extra["unit"] = summary
@@ -893,7 +921,7 @@ def cmd_receipt_systemd(args) -> int:
                      executor_lines=lines, default_heading=f"lower-tier receipt, systemd unit {unit}",
                      check_log_job_id=log_job_id, json_extra=json_extra, redactions=redactions(repo),
                      redaction_note="local paths redacted", stdout_check=stdout_check,
-                     evidence_files=[("unit.properties", normalised(props), "unit_properties_sha256",
+                     evidence_files=[("unit.properties", normalised(props, args.host_label), "unit_properties_sha256",
                                       "- Unit properties: `{name}`, SHA-256 `{sha}` (captured before the unit "
                                       "was collected).")],
                      receipt_extra={"producer": sealed_producer} if sealed_producer else None)
@@ -906,7 +934,8 @@ def add_parser(rsub) -> None:
                              "--run, or its saved properties), its verify log and its stdout seal")
     s.add_argument("--unit", required=True, metavar="U",
                    help="the service unit (`.service` added when absent); job_id becomes "
-                        "systemd-user:<U>:<InvocationID>@<host label> (h- + 12 hex of the host name's SHA-256)")
+                        "systemd-user:<U>:<InvocationID>@<host label> (h- + 12 hex of the host name's SHA-256, or "
+                        "--host-label)")
     s.add_argument("--log", required=True, metavar="PATH",
                    help="the raw verify log the unit writes; when it has no `checker:` line, --checker TEXT is "
                         "required")
@@ -957,6 +986,11 @@ def add_parser(rsub) -> None:
     s.add_argument("--redact", action="append", default=[], metavar="REGEX",
                    help=f"also replace matches with {rc.REDACT_TOKEN} (repeatable); the checkout's path, $HOME "
                         "and /run/user/N/ are always redacted to <repo>, <HOME>, /run/user/<UID>/ instead")
+    s.add_argument("--host-label", default=None, metavar="LABEL",
+                   help="name the host LABEL wherever the receipt, its file names, the unit properties and the "
+                        "README entry name it, instead of the hashed label (which anyone who knows the host's "
+                        "name can recompute, and which is the same in every package); refused when it holds the "
+                        "host's name")
     rc.add_common_flags(s, "systemd unit U", "systemd-user-<U>-<InvocationID>-<host label>")
     s.add_argument("command", nargs="*", metavar="-- CMD", help="with --run: the command the unit runs")
     s.set_defaults(fn=cmd_receipt_systemd)

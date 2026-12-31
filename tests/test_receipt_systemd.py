@@ -738,7 +738,7 @@ def interrupt_poll(monkeypatch, tmp_path, props: Path, *, then: str | None, how:
     return tdir
 
 
-def run_interrupted(lp, repo, tmp_path):
+def run_interrupted(lp, repo, tmp_path, *extra):
     """run_live, with an escaping interruption turned into a test failure (never the end of the session): a
     KeyboardInterrupt, or a SIGTERM reaching this test's own handler, means --run did not handle it."""
     import signal
@@ -747,7 +747,7 @@ def run_interrupted(lp, repo, tmp_path):
         raise AssertionError("SIGTERM reached the caller: --run did not handle it")
     old = signal.signal(signal.SIGTERM, unhandled)
     try:
-        return run_live(lp, repo, tmp_path)
+        return run_live(lp, repo, tmp_path, *extra)
     except KeyboardInterrupt:
         pytest.fail("KeyboardInterrupt escaped receipt systemd --run")
     finally:
@@ -1086,3 +1086,90 @@ def test_a_unit_named_after_a_private_name_warns(lp, repo, tmp_path, capsys):
     assert "the unit name matches local host name" in capsys.readouterr().err
     run(lp, repo, Unit(tmp_path))
     assert "the unit name matches" not in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# --host-label: the operator's label in place of the hashed one, everywhere the host is named
+
+def written(repo) -> str:
+    return "".join(f.name + "\n" + f.read_text() for f in rdir(repo).iterdir())
+
+
+def test_host_label_replaces_the_hashed_label_everywhere(lp, env, repo, tmp_path, capsys):
+    assert run(lp, repo, Unit(tmp_path), "--host-label", "workstation") == 0
+    out, err = capsys.readouterr()
+    slug = f"{repo_head(repo)[:12]}-systemd-user-{UNIT}-{INV}-workstation"
+    assert sorted(p.name for p in rdir(repo).iterdir()) == [
+        f"{slug}-unit.properties", f"{slug}-verify.redacted.log", f"{slug}.json"]
+    rp = rdir(repo) / f"{slug}.json"
+    assert json.loads(rp.read_text())["job_id"] == f"systemd-user:{UNIT}:{INV}@workstation"
+    assert (rdir(repo) / f"{slug}-unit.properties").read_text() == props_text(host="workstation")
+    assert "on `workstation`:" in out                                    # the README entry
+    for text in (out, err, written(repo)):
+        assert LABEL not in text and HOST not in text
+    assert lp.main(["--registry", str(env.registry), "gate", "alpha", "--check", "--receipt", str(rp)]) == 0
+
+
+def test_host_label_changes_only_the_host(lp, repo, tmp_path, capsys):
+    """The same run collected twice: the receipts differ in job_id and the properties hash alone."""
+    u, got = Unit(tmp_path), []
+    for extra in ((), ("--host-label", "workstation")):
+        assert run(lp, repo, u, *extra) == 0
+        got.append(json.loads(next(rdir(repo).glob("*.json")).read_text()))
+        for p in rdir(repo).iterdir():
+            p.unlink()
+    a, b = got
+    assert list(a) == list(b)
+    assert {k for k in a if a[k] != b[k]} - {"generated_at"} == {"job_id", "unit_properties_sha256"}
+
+
+@pytest.mark.parametrize("label", ["node7", "NODE7", "node7.lab.example.org", "lab-node7", "node7_big"])
+def test_a_host_label_that_names_the_run_host_is_refused(lp, repo, tmp_path, capsys, label):
+    u = Unit(tmp_path, props=props_text(host="node7.lab.example.org"))
+    assert run(lp, repo, u, "--host-label", label) == 1
+    err = capsys.readouterr().err
+    assert "--host-label holds the name of the host" in err and "node7" not in err.lower()
+    assert_nothing_written(repo)
+
+
+@pytest.mark.parametrize("label", ["", " ", "a b", "a/b", "-x", ".x", "x-", "a@b", "x" * 65, "idhost", "my-IDHOST"])
+def test_a_bad_host_label_or_this_hosts_name_is_a_usage_error(lp, repo, tmp_path, capsys, label):
+    assert run(lp, repo, Unit(tmp_path), f"--host-label={label}") == 2
+    err = capsys.readouterr().err
+    assert "--host-label" in err and "idhost" not in err.lower()
+    assert_nothing_written(repo)
+
+
+def test_a_label_that_only_shares_letters_with_the_host_is_accepted():
+    from lean_pkg.receipt_systemd import label_names_host
+    assert not label_names_host("node70", "node7") and not label_names_host("mypc-1", "pc")
+    assert not label_names_host("a-pc", "pc") and label_names_host("PC", "pc.example.org")
+    assert not label_names_host("workstation", "")
+
+
+def test_host_label_with_run_and_no_unit_for_a_bad_one(lp, repo, tmp_path, fake_systemd, capsys):
+    _props, calls_made = fake_systemd
+    rc, _ = run_live(lp, repo, tmp_path, "--host-label", HOST)
+    assert rc == 2 and calls_made() == []                                 # refused before the unit exists
+    capsys.readouterr()
+    rc, d = run_live(lp, repo, tmp_path, "--host-label", "workstation", "--json")
+    out, err = capsys.readouterr()
+    assert rc == 0, err
+    data = json.loads(out)
+    assert data["unit"]["host"] == "workstation" and data["job_id"].endswith("@workstation")
+    rec = json.loads(Path(data["receipt"]).read_text())
+    assert "producer" in rec                                              # --run still seals its producer
+    assert LABEL not in written(repo) and HOST not in written(repo)
+    assert (d / "verify.log.unit.properties").read_text().endswith(f"Hostname={HOST}\n")   # the private capture
+
+
+def test_the_recovery_command_repeats_the_host_label(lp, repo, tmp_path, fake_systemd, capsys, monkeypatch):
+    import shlex
+    props, _calls = fake_systemd
+    interrupt_poll(monkeypatch, tmp_path, props, then=None)
+    rc, _ = run_interrupted(lp, repo, tmp_path, "--host-label", "workstation")
+    assert rc == 130
+    line = next(x.strip() for x in capsys.readouterr().err.splitlines()
+                if x.strip().startswith("lean-pkg receipt systemd --unit"))
+    argv = shlex.split(line)
+    assert argv[argv.index("--host-label") + 1] == "workstation"

@@ -29,6 +29,14 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   with gaps; with a gap it names Palomar's reusable workflow, which needs
   none of them. A field report: `prepare` ran on a lab host, `execute` could
   not, and the reason took a manual investigation.
+- `lean-pkg receipt systemd --host-label LABEL` (#493), as `receipt
+  comparator` has: names the host LABEL in `job_id`, the three file names,
+  the properties file's `Hostname=` line and the README entry, instead of
+  the hashed label, which anyone who knows the host's name can recompute
+  and which is the same in every package. It works with `--run` and with
+  `--properties-file`, so a kept run can be collected again without a
+  build; such a receipt has no `producer` key, as before. A LABEL holding
+  the host's name is refused. Without the option the output is unchanged.
 
 ### Changed
 
