@@ -9,6 +9,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-31
+
 ### Added
 
 - `lean-pkg palomar verify NAME --pipeline-commit SHA --authorization
@@ -47,6 +49,8 @@ full policy, and the criteria for 1.0.0, are in RELEASING.md, "When to tag".
   A field report: a package whose named inputs are structures got no
   warning for an input that no claim listed. The warning says "an
   inductive Prop of the package"; it never changes an exit code.
+
+public-safety (make public-safety, --strict, history): 0 hit(s) (0 tree, 0 history); 0 blocking, 0 warning(s)
 
 ## [0.33.0] - 2026-12-07
 
